@@ -900,7 +900,7 @@ def mobile_purchase_detail(pid):
                COALESCE(p.sales_uom_ratio_std, 1.0) as sales_ratio,
                COALESCE(p.purchasing_uom, '') as purchasing_uom,
                COALESCE(p.purchasing_uom_ratio_std, p.sales_uom_ratio_std, 1.0) as purchasing_ratio,
-               COALESCE(p.standard_cost, p.average_cost, p.cost, 0) as standard_cost
+               COALESCE(p.standard_cost, p.average_cost, 0) as standard_cost
         FROM purchase_order_lines pol
         LEFT JOIN products p ON pol.product_id = p.id
         WHERE pol.purchase_order_id = %s
@@ -1317,7 +1317,7 @@ def mobile_products_search():
             COALESCE(p.sales_uom_ratio_std, 1.0) as sales_uom_ratio_std,
             COALESCE(p.purchasing_uom, '') as purchasing_uom,
             COALESCE(p.purchasing_uom_ratio_std, p.sales_uom_ratio_std, 1.0) as purchasing_uom_ratio_std,
-            COALESCE(p.standard_cost, p.average_cost, p.cost, 0) as standard_cost,
+            COALESCE(p.standard_cost, p.average_cost, 0) as standard_cost,
             COALESCE(p.default_price, 0) as default_price,
             COALESCE(p.image_url, '') as image_url,
             COALESCE(p.barcode, '') as barcode,
@@ -4354,7 +4354,7 @@ def mobile_app_update_check():
     apk_size_bytes = os.path.getsize(apk_path) if apk_available else 0
     apk_size_mb = f"{apk_size_bytes / (1024 * 1024):.1f} MB" if apk_size_bytes > 0 else "0.0 MB"
 
-    notes = "v3.8.0: Telegram Android frosted nav bar, floating rounded popups with full-page GPU blur, Combine/Kit badge & buildable qty, Product Detail In Hand / Reserved / Available, and PO UOM chip picker + inline line remove button."
+    notes = "v3.8.1: Fixed Products API 500 error, butter-smooth single-glide Telegram nav bar transition, plus Combine/Kit badge & buildable qty, Product Detail In Hand / Reserved / Available, floating blurred popups & PO UOM picker."
     try:
         row = query_one("SELECT setting_value FROM app_settings WHERE setting_key = 'mobile_app_config'")
         if row and row.get('setting_value'):

@@ -14,10 +14,12 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.OvershootInterpolator
+import android.view.animation.PathInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.view.doOnPreDraw
 import com.inflow.premium.R
 
 object BottomNavHelper {
@@ -52,6 +54,8 @@ object BottomNavHelper {
         val capsule = navRoot.findViewById<View>(R.id.navCapsulePill)
         val tabsRow = navRoot.findViewById<View>(R.id.navTabsRow)
         val glassPill = navRoot.findViewById<View>(R.id.navGlassPill)
+        var isAnimatingPill = false
+        val smoothEase = PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f)
 
         fun positionGlassPill(index: Int, animateFrom: Int? = null) {
             if (glassPill == null || tabsRow == null) return
@@ -66,18 +70,32 @@ object BottomNavHelper {
             }
             val targetX = index * tabW
             if (animateFrom != null && animateFrom != index) {
+                isAnimatingPill = true
                 glassPill.animate().cancel()
                 glassPill.translationX = animateFrom * tabW
+                glassPill.scaleX = 1f
+                glassPill.scaleY = 1f
+                glassPill.setLayerType(View.LAYER_TYPE_HARDWARE, null)
                 val glide = AnimatorSet().apply {
-                    duration = 260L
-                    interpolator = OvershootInterpolator(0.75f)
+                    duration = 280L
+                    interpolator = smoothEase
                     playTogether(
                         ObjectAnimator.ofFloat(glassPill, View.TRANSLATION_X, animateFrom * tabW, targetX),
-                        ObjectAnimator.ofFloat(glassPill, View.SCALE_X, 1f, 1.06f, 1f)
+                        ObjectAnimator.ofFloat(glassPill, View.SCALE_X, 1f, 1.05f, 1f)
                     )
+                    addListener(object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: android.animation.Animator) {
+                            isAnimatingPill = false
+                            glassPill.setLayerType(View.LAYER_TYPE_NONE, null)
+                        }
+                        override fun onAnimationCancel(animation: android.animation.Animator) {
+                            isAnimatingPill = false
+                            glassPill.setLayerType(View.LAYER_TYPE_NONE, null)
+                        }
+                    })
                 }
                 glide.start()
-            } else {
+            } else if (!isAnimatingPill) {
                 glassPill.translationX = targetX
                 glassPill.scaleX = 1f
                 glassPill.scaleY = 1f
@@ -99,12 +117,14 @@ object BottomNavHelper {
                 lp.width = targetW
                 capsule.layoutParams = lp
             }
-            positionGlassPill(activeTab.ordinal)
+            if (!isAnimatingPill && pendingAnimateTab != activeTab) {
+                positionGlassPill(activeTab.ordinal)
+            }
         }
         syncLandscapeSize()
         navRoot.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> syncLandscapeSize() }
         tabsRow?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            if (pendingAnimateTab != activeTab) {
+            if (!isAnimatingPill && pendingAnimateTab != activeTab) {
                 positionGlassPill(activeTab.ordinal)
             }
         }
@@ -164,13 +184,14 @@ object BottomNavHelper {
                 positionGlassPill(activeTab.ordinal, animateFrom = fromIdx)
                 val (c, iv, tv) = targetViewsFor(activeTab)
                 animateTabFillAndBounce(activity, c, iv, tv, activeTab, activeColor, inactiveColor)
-            } else {
+            } else if (!isAnimatingPill) {
                 lastTabIndex = activeTab.ordinal
                 positionGlassPill(activeTab.ordinal)
             }
         }
 
-        navRoot.post { playArrivalIfPending() }
+        // Run before the very first frame is painted so there is zero jump/flicker on arrival
+        navRoot.doOnPreDraw { playArrivalIfPending() }
         navRoot.viewTreeObserver.addOnWindowFocusChangeListener { hasFocus ->
             if (hasFocus) {
                 playArrivalIfPending()
@@ -180,43 +201,29 @@ object BottomNavHelper {
         fun navigateTo(tab: NavTab, cls: Class<*>, container: View, iv: ImageView, tv: TextView) {
             container.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             if (activeTab == tab) {
-                // Liquid droplet ripple when tapping current tab
                 glassPill?.let { gp ->
                     AnimatorSet().apply {
-                        duration = 280L
-                        interpolator = OvershootInterpolator(1.6f)
+                        duration = 220L
+                        interpolator = smoothEase
                         playTogether(
-                            ObjectAnimator.ofFloat(gp, View.SCALE_X, 1f, 1.12f, 0.96f, 1f),
-                            ObjectAnimator.ofFloat(gp, View.SCALE_Y, 1f, 0.90f, 1.04f, 1f)
+                            ObjectAnimator.ofFloat(gp, View.SCALE_X, 1f, 1.06f, 1f),
+                            ObjectAnimator.ofFloat(gp, View.SCALE_Y, 1f, 0.96f, 1f)
                         )
                     }.start()
                 }
                 animateTabFillAndBounce(activity, container, iv, tv, tab, activeColor, inactiveColor)
                 return
             }
+            // Instant zero-delay switch so the pill performs ONE butter-smooth glide on the arriving screen
             lastTabIndex = activeTab.ordinal
             pendingAnimateTab = tab
             dismissKeyboardAndClearFocus(activity)
-            // Elastic liquid-glass glide preview before switching activity
-            positionGlassPill(tab.ordinal, animateFrom = activeTab.ordinal)
-            iv.animate().cancel()
-            iv.imageTintList = ColorStateList.valueOf(activeColor)
-            iv.animate()
-                .scaleX(0.84f)
-                .scaleY(0.84f)
-                .setDuration(85L)
-                .withEndAction {
-                    iv.scaleX = 1f
-                    iv.scaleY = 1f
-                    iv.imageTintList = ColorStateList.valueOf(inactiveColor)
-                    val intent = Intent(activity, cls).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                    }
-                    activity.startActivity(intent)
-                    @Suppress("DEPRECATION")
-                    activity.overridePendingTransition(0, 0)
-                }
-                .start()
+            val intent = Intent(activity, cls).apply {
+                addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            }
+            activity.startActivity(intent)
+            @Suppress("DEPRECATION")
+            activity.overridePendingTransition(0, 0)
         }
 
         tabSettings.setOnClickListener { navigateTo(NavTab.SETTINGS, AppSettingsActivity::class.java, tabSettings, ivSettings, tvSettings) }
@@ -278,24 +285,15 @@ object BottomNavHelper {
         }
         colorAnim.start()
 
-        iv.scaleX = 0.80f
-        iv.scaleY = 0.80f
-        iv.translationY = 3f
-        val overshoot = OvershootInterpolator(2.2f)
+        iv.scaleX = 0.90f
+        iv.scaleY = 0.90f
         val iconSet = AnimatorSet().apply {
-            duration = 320L
-            interpolator = overshoot
-            val anims = mutableListOf<android.animation.Animator>(
-                ObjectAnimator.ofFloat(iv, View.SCALE_X, 0.80f, 1.16f, 1f),
-                ObjectAnimator.ofFloat(iv, View.SCALE_Y, 0.80f, 1.16f, 1f),
-                ObjectAnimator.ofFloat(iv, View.TRANSLATION_Y, 3f, -3.5f, 0f)
+            duration = 240L
+            interpolator = PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f)
+            playTogether(
+                ObjectAnimator.ofFloat(iv, View.SCALE_X, 0.90f, 1.06f, 1f),
+                ObjectAnimator.ofFloat(iv, View.SCALE_Y, 0.90f, 1.06f, 1f)
             )
-            when (tab) {
-                NavTab.SETTINGS -> anims.add(ObjectAnimator.ofFloat(iv, View.ROTATION, -35f, 8f, 0f))
-                NavTab.SO, NavTab.PRODUCT -> anims.add(ObjectAnimator.ofFloat(iv, View.ROTATION, -8f, 5f, 0f))
-                else -> {}
-            }
-            playTogether(anims)
         }
         iconSet.start()
     }
