@@ -1122,7 +1122,12 @@
                     const ifr = vpCheck.querySelector('iframe');
                     if (ifr && ifr.contentWindow && typeof ifr.contentWindow.handleTabCloseAttempt === 'function') {
                         const canClose = ifr.contentWindow.handleTabCloseAttempt('__CLOSE__', tabId);
-                        if (!canClose) return;
+                        if (!canClose) {
+                            if (this.activeTabId !== tabId) {
+                                this.switchTab(tabId, true);
+                            }
+                            return;
+                        }
                     }
                 }
 

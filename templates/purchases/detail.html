@@ -13,7 +13,7 @@
     padding: 8px 18px;
     background: #FFFFFF;
     border-bottom: 1px solid #E2E8F0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    font-family: 'SystemKhmerBattambang', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, 'Khmer OS Battambang', 'Battambang', sans-serif;
 }
 .po-workspace-title {
     font-size: 15.5px;
@@ -68,7 +68,7 @@
     height: calc(100vh - 75px);
     overflow: hidden;
     background: #FFFFFF;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family: 'SystemKhmerBattambang', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, 'Khmer OS Battambang', 'Battambang', sans-serif;
     color: #1E293B;
 }
 
@@ -2377,8 +2377,8 @@ input:checked + .po-toggle-slider:before {
                                     <span style="font-size: 11px; color: #64748B; font-weight: 600;">#</span>
                                 </div>
                             </th>
-                            <th style="width: 40%;">Product</th>
-                            <th style="width: 15%;">Vendor code</th>
+                            <th style="width: 38%;">Product</th>
+                            <th style="width: 17%; text-align: right;">In Hand / Available</th>
                             <th style="width: 13%; text-align: right;">Quantity</th>
                             <th style="width: 15%; text-align: right;">Vendor price</th>
                             <th style="width: 17%; text-align: right;">Subtotal</th>
@@ -2429,13 +2429,24 @@ input:checked + .po-toggle-slider:before {
                                 </div>
                             </td>
 
-                            <!-- Vendor Code Column -->
-                            <td>
-                                <input type="text" name="lines[{{ loop.index0 }}][vendor_product_code]" 
-                                       value="{{ l.vendor_product_code or '' }}" 
-                                       class="po-cell-input line-vpc" 
-                                       placeholder="" 
-                                       onchange="markPoDirty()">
+                            <!-- View-Only Stock Column (In Hand / Available — excluded from PDF/Excel exports) -->
+                            <td style="text-align: right; vertical-align: middle;">
+                                <input type="hidden" name="lines[{{ loop.index0 }}][vendor_product_code]" value="{{ l.vendor_product_code or '' }}" class="line-vpc">
+                                {% set _st_oh = (l.stock_on_hand or 0)|float %}
+                                {% set _st_av = (l.stock_avail if l.stock_avail is defined else _st_oh)|float %}
+                                {% set _st_uom = l.product_uom or l.base_uom or 'pcs.' %}
+                                <div class="po-stock-view-cell" style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 11.5px; line-height: 1.25; white-space: nowrap;">
+                                    <div>
+                                        <span style="color: #64748B;">In Hand:</span>
+                                        <strong style="color: {{ '#DC2626' if _st_oh < 0 else '#0F172A' }}; font-variant-numeric: tabular-nums;">{{ '{:,.0f}'.format(_st_oh) if _st_oh == _st_oh|int else '{:,.2f}'.format(_st_oh) }}</strong>
+                                        <span style="color: #94A3B8; font-size: 10.5px;">{{ _st_uom }}</span>
+                                    </div>
+                                    <div>
+                                        <span style="color: #64748B;">Avail:</span>
+                                        <strong style="color: {{ '#059669' if _st_av > 0 else '#DC2626' }}; font-variant-numeric: tabular-nums;">{{ '{:,.0f}'.format(_st_av) if _st_av == _st_av|int else '{:,.2f}'.format(_st_av) }}</strong>
+                                        <span style="color: #94A3B8; font-size: 10.5px;">{{ _st_uom }}</span>
+                                    </div>
+                                </div>
                             </td>
 
                             <!-- Quantity Column with UOM Selector & Count Hint -->
@@ -2595,6 +2606,8 @@ input:checked + .po-toggle-slider:before {
                  data-purchasing-ratio="{{ p.purchasing_ratio or p.purchasing_uom_ratio_std or p.master_pack_qty or 1.0 }}"
                  data-sales-uom="{{ p.sales_uom or '' }}"
                  data-sales-ratio="{{ p.sales_ratio or p.sales_uom_ratio_std or 1.0 }}"
+                 data-on-hand="{{ p.on_hand or 0 }}"
+                 data-avail="{{ p.avail_qty if p.avail_qty is defined else (p.on_hand or 0) }}"
                  data-image="{{ p.image_url or '' }}"
                  onclick="addPoProductFromPicker(this)">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -3581,8 +3594,9 @@ function renderPoLinesTable(lines) {
                     </div>
                 </div>
             </td>
-            <td>
-                <input type="text" name="lines[${index}][vendor_product_code]" value="${l.vendor_product_code || ''}" class="po-cell-input line-vpc" onchange="markPoDirty()">
+            <td style="text-align: right; vertical-align: middle;">
+                <input type="hidden" name="lines[${index}][vendor_product_code]" value="${l.vendor_product_code || ''}" class="line-vpc">
+                ${buildPoStockCellHtml(l.product_id, l.stock_on_hand, l.stock_avail, baseUom)}
             </td>
             <td style="text-align: right;">
                 <div class="po-qty-cell-wrap">
@@ -3715,6 +3729,8 @@ function addPoProductFromPicker(el) {
     const salesUom = el.dataset.salesUom || '';
     const salesRatio = parseFloat(el.dataset.salesRatio || 1.0);
     const img = el.dataset.image || '';
+    const onHand = parseFloat(el.dataset.onHand);
+    const avail = parseFloat(el.dataset.avail);
 
     // Default to purchasing UOM (e.g. Case) if set, otherwise base UOM
     const defaultUom = purchUom || baseUom;
@@ -3735,11 +3751,55 @@ function addPoProductFromPicker(el) {
         purchasingUom: purchUom,
         purchasingRatio: purchRatio,
         salesUom: salesUom,
-        salesRatio: salesRatio
+        salesRatio: salesRatio,
+        stockOnHand: isNaN(onHand) ? undefined : onHand,
+        stockAvail: isNaN(avail) ? undefined : avail
     });
 
     closePoProductPickerModal();
     markPoDirty();
+}
+
+function formatPoStockNum(val) {
+    const n = Number(val) || 0;
+    const rounded = Math.round(n * 100) / 100;
+    return Number.isInteger(rounded)
+        ? rounded.toLocaleString('en-US', { maximumFractionDigits: 0 })
+        : rounded.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+function getPoProductStockFallback(productId) {
+    if (!productId) return { onHand: 0, avail: 0, uom: 'pcs.' };
+    const el = document.querySelector(`#poProductPickerList .po-prod-picker-item[data-id="${productId}"]`);
+    if (el) {
+        const oh = parseFloat(el.dataset.onHand) || 0;
+        const av = el.dataset.avail !== undefined ? (parseFloat(el.dataset.avail) || 0) : oh;
+        return { onHand: oh, avail: av, uom: el.dataset.baseUom || 'pcs.' };
+    }
+    return { onHand: 0, avail: 0, uom: 'pcs.' };
+}
+
+function buildPoStockCellHtml(productId, onHandVal, availVal, uomLabel) {
+    const fb = getPoProductStockFallback(productId);
+    const oh = (onHandVal !== undefined && onHandVal !== null && !isNaN(Number(onHandVal))) ? Number(onHandVal) : fb.onHand;
+    const av = (availVal !== undefined && availVal !== null && !isNaN(Number(availVal))) ? Number(availVal) : fb.avail;
+    const uom = uomLabel || fb.uom || 'pcs.';
+    const ohColor = oh < 0 ? '#DC2626' : '#0F172A';
+    const avColor = av > 0 ? '#059669' : '#DC2626';
+    return `
+        <div class="po-stock-view-cell" style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 11.5px; line-height: 1.25; white-space: nowrap;">
+            <div>
+                <span style="color: #64748B;">In Hand:</span>
+                <strong style="color: ${ohColor}; font-variant-numeric: tabular-nums;">${formatPoStockNum(oh)}</strong>
+                <span style="color: #94A3B8; font-size: 10.5px;">${uom}</span>
+            </div>
+            <div>
+                <span style="color: #64748B;">Avail:</span>
+                <strong style="color: ${avColor}; font-variant-numeric: tabular-nums;">${formatPoStockNum(av)}</strong>
+                <span style="color: #94A3B8; font-size: 10.5px;">${uom}</span>
+            </div>
+        </div>
+    `;
 }
 
 function appendPoLineRow(params) {
@@ -3809,8 +3869,9 @@ function appendPoLineRow(params) {
                 </div>
             </div>
         </td>
-        <td>
-            <input type="text" name="lines[${index}][vendor_product_code]" value="${params.vpc || ''}" class="po-cell-input line-vpc" onchange="markPoDirty()">
+        <td style="text-align: right; vertical-align: middle;">
+            <input type="hidden" name="lines[${index}][vendor_product_code]" value="${params.vpc || ''}" class="line-vpc">
+            ${buildPoStockCellHtml(params.productId, params.stockOnHand, params.stockAvail, baseUom)}
         </td>
         <td style="text-align: right;">
             <div class="po-qty-cell-wrap">

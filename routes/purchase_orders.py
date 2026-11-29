@@ -399,9 +399,17 @@ def api_purchase_data(id):
             COALESCE(p.sales_uom_ratio_std, 1.0) as sales_ratio,
             COALESCE(p.costing_sheet_cost, p.standard_cost, p.last_purchase_cost, p.average_cost, 0) as cost_price,
             p.average_cost as product_avg_cost,
-            p.last_purchase_cost as product_last_cost
+            p.last_purchase_cost as product_last_cost,
+            COALESCE(inv.qty, 0) as stock_on_hand,
+            COALESCE(inv.reserved_qty, 0) as stock_reserved,
+            (COALESCE(inv.qty, 0) - COALESCE(inv.reserved_qty, 0)) as stock_avail
         FROM purchase_order_lines pol
         JOIN products p ON pol.product_id = p.id
+        LEFT JOIN (
+            SELECT product_id, SUM(quantity) as qty, SUM(COALESCE(reserved_quantity, 0)) as reserved_qty
+            FROM inventory
+            GROUP BY product_id
+        ) inv ON pol.product_id = inv.product_id
         WHERE pol.purchase_order_id = %s
         ORDER BY pol.line_num ASC
     """, (id,))
@@ -495,7 +503,10 @@ def api_purchase_data(id):
             'purchasing_ratio': float(l['purchasing_ratio'] or 1.0),
             'sales_uom': l['sales_uom'],
             'sales_ratio': float(l['sales_ratio'] or 1.0),
-            'cost_price': float(l['cost_price'] or 0.0)
+            'cost_price': float(l['cost_price'] or 0.0),
+            'stock_on_hand': float(l.get('stock_on_hand') or 0.0),
+            'stock_reserved': float(l.get('stock_reserved') or 0.0),
+            'stock_avail': float(l.get('stock_avail') or 0.0)
         } for l in lines],
         'total_qty_ordered': total_qty_ordered,
         'total_qty_received': total_qty_received,
@@ -529,9 +540,13 @@ def create_purchase():
             prefill_prod = query_one("""
                 SELECT p.*, 
                        COALESCE(p.last_purchase_cost, p.average_cost, p.standard_cost, 0) as purchase_cost,
-                       COALESCE(inv.total_qty, 0) as on_hand
+                       COALESCE(inv.total_qty, 0) as on_hand,
+                       COALESCE(inv.reserved_qty, 0) as reserved_qty
                 FROM products p
-                LEFT JOIN (SELECT product_id, SUM(quantity) as total_qty FROM inventory GROUP BY product_id) inv ON p.id = inv.product_id
+                LEFT JOIN (
+                    SELECT product_id, SUM(quantity) as total_qty, SUM(COALESCE(reserved_quantity, 0)) as reserved_qty
+                    FROM inventory GROUP BY product_id
+                ) inv ON p.id = inv.product_id
                 WHERE p.id = %s
             """, (prefill_prod_id,))
 
@@ -592,8 +607,8 @@ def create_purchase():
                 'received_qty': 0.0,
                 'on_hand_stock': float(prefill_prod['on_hand']),
                 'stock_on_hand': float(prefill_prod['on_hand']),
-                'stock_reserved': 0.0,
-                'stock_avail': float(prefill_prod['on_hand']),
+                'stock_reserved': float(prefill_prod.get('reserved_qty') or 0.0),
+                'stock_avail': float(prefill_prod['on_hand']) - float(prefill_prod.get('reserved_qty') or 0.0),
                 'stock_on_order': 0.0
             })
             draft_order['subtotal'] = float(prefill_prod['purchase_cost'])

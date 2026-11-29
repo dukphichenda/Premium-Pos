@@ -5515,34 +5515,38 @@ function handlePromptAction(action) {
     }
 }
 
-// Hook for inFlow MDI tab close & tab switch attempts
-window.handleTabCloseAttempt = function(targetUrl) {
+// Hook for inFlow MDI tab close attempts ONLY (never prompts when switching to another tab)
+let pendingCloseTabId = null;
+window.handleTabCloseAttempt = function(targetUrl, tabId) {
     if (!isDirty) return true;
-    pendingNavigationTarget = targetUrl || '__CLOSE__';
+    // Only prompt when attempting to close this Sales Order's own tab
+    if (targetUrl && targetUrl !== '__CLOSE__') {
+        return true;
+    }
+    pendingNavigationTarget = '__CLOSE__';
+    pendingCloseTabId = tabId || null;
     openSavePromptModal(
         function() {
             saveSalesOrder();
         },
         function() {
             isDirty = false;
-            const dest = pendingNavigationTarget;
+            const closeId = pendingCloseTabId;
             pendingNavigationTarget = null;
-            if (dest === '__CLOSE__') {
-                if (window.top && window.top.inflowMdi) {
+            pendingCloseTabId = null;
+            if (window.top && window.top.inflowMdi) {
+                if (closeId && typeof window.top.inflowMdi.closeTab === 'function') {
+                    window.top.inflowMdi.closeTab(closeId);
+                } else {
                     window.top.inflowMdi.closeActiveTab();
-                } else {
-                    window.location.href = "{{ url_for('sales_orders.list_orders') }}";
                 }
-            } else if (dest) {
-                if (window.top && window.top.inflowMdi) {
-                    window.top.inflowMdi.navigateOrOpenTab(dest);
-                } else {
-                    window.location.href = dest;
-                }
+            } else {
+                window.location.href = "{{ url_for('sales_orders.list_orders') }}";
             }
         },
         function() {
             pendingNavigationTarget = null;
+            pendingCloseTabId = null;
         }
     );
     return false;
@@ -6382,12 +6386,10 @@ function createNewOrderInTab() {
     {% endif %}
     const targetUrl = buildUrlWithFilters(baseNew);
 
-    {% if not is_new %}
     if (window.top && window.top.inflowMdi) {
         window.top.inflowMdi.openTab(targetUrl, "New Sales Order", "sales", true);
         return;
     }
-    {% endif %}
 
     if (isDirty) {
         openSavePromptModal(
@@ -6514,8 +6516,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    // Intercept link clicks if unsaved changes exist
+    // Intercept link clicks if unsaved changes exist (only when NOT in MDI tab mode,
+    // since MDI opens/switches to other tabs without closing this Sales Order tab)
     document.addEventListener('click', function(e) {
+        if (window.top && window.top.inflowMdi) return;
         const a = e.target.closest('a');
         if (!a) return;
         const href = a.getAttribute('href');
@@ -6530,11 +6534,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 function() { saveSalesOrder(); },
                 function() {
                     isDirty = false;
-                    if (window.top && window.top.inflowMdi) {
-                        window.top.inflowMdi.navigateOrOpenTab(href);
-                    } else {
-                        window.location.href = href;
-                    }
+                    window.location.href = href;
                 },
                 function() { /* cancel */ }
             );
