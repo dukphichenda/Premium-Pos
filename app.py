@@ -309,6 +309,35 @@ def create_app():
         user_role = session.get('role', 'branch_admin')
         user_bid = session.get('branch_id')
 
+        # Province Delivery / Label Printer Strict Isolation Guard
+        if user_role == 'label_printer':
+            path = request.path
+            is_label_print = (
+                path.startswith('/sales/')
+                and path.endswith('/print')
+                and request.args.get('type', '').lower() == 'label'
+            )
+            is_shipping_update = (
+                path.startswith('/sales/')
+                and path.endswith('/update-shipping')
+            )
+            is_allowed_label_path = (
+                path == '/delivery-labels'
+                or path.startswith('/api/delivery-labels/')
+                or path == '/api/delivery-services'
+                or path.startswith('/api/delivery-services/')
+                or is_label_print
+                or is_shipping_update
+                or path.startswith('/api/set-language/')
+            )
+            if not is_allowed_label_path:
+                if path.startswith('/api/'):
+                    return jsonify({
+                        'success': False,
+                        'message': 'Access restricted to Province Delivery Label Station.'
+                    }), 403
+                return redirect(url_for('sales_orders.province_label_station'))
+
         # Branch Admin & Cashier Restriction Boundaries
         if user_role in ('branch_admin', 'branch_cashier') and user_bid:
             path = request.path
@@ -390,11 +419,12 @@ def create_app():
                     'branch_id': user_bid,
                     'permissions': session.get('permissions') or {},
                     'is_main_admin': (user_role == 'main_admin'),
-                    'is_branch_admin': (user_role in ('branch_admin', 'branch_cashier'))
+                    'is_branch_admin': (user_role in ('branch_admin', 'branch_cashier')),
+                    'is_label_printer': (user_role == 'label_printer')
                 }
 
-                # If user is branch_admin, restrict all_branches to ONLY their allowable branch!
-                if current_user['is_branch_admin'] and user_bid:
+                # If user is branch_admin (or label_printer locked to one branch), restrict all_branches to ONLY their allowable branch!
+                if (current_user['is_branch_admin'] or current_user['is_label_printer']) and user_bid:
                     all_branches = query_all("SELECT id, code, name, color, is_active, settings_json FROM branches WHERE is_active = TRUE AND id = %s ORDER BY id ASC", (user_bid,))
                     active_bid = user_bid
                 else:

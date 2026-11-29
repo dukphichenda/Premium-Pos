@@ -1611,6 +1611,13 @@
                 </div>
                 <div style="font-size: 11.5px; color: #0284C7;">Restricted to assigned allowable branch only</div>
             </div>
+            <div style="background: #FAF5FF; border: 1.5px solid #E9D5FF; border-radius: 10px; padding: 14px 18px;">
+                <div style="font-size: 11px; font-weight: 800; color: #7E22CE; text-transform: uppercase;">🏷️ Label Printers</div>
+                <div style="font-size: 1.4rem; font-weight: 800; color: #581C87; margin: 4px 0;">
+                    {{ users|selectattr('role', 'equalto', 'label_printer')|list|length }}
+                </div>
+                <div style="font-size: 11.5px; color: #9333EA;">Province delivery label printing station only</div>
+            </div>
             <div style="background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 10px; padding: 14px 18px;">
                 <div style="font-size: 11px; font-weight: 800; color: #475569; text-transform: uppercase;">🏢 Active Branches</div>
                 <div style="font-size: 1.4rem; font-weight: 800; color: #0F172A; margin: 4px 0;">
@@ -1640,8 +1647,8 @@
                     <tr style="border-bottom: 1px solid #E2E8F0; transition: background 0.15s;">
                         <td style="padding: 12px 16px;">
                             <div style="display: flex; align-items: center; gap: 10px;">
-                                <div style="width: 36px; height: 36px; border-radius: 8px; background: {% if u.role == 'main_admin' %}#DCFCE7; color: #166534;{% else %}#E0F2FE; color: #0369A1;{% endif %} display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px;">
-                                    {% if u.role == 'main_admin' %}👑{% else %}🏪{% endif %}
+                                <div style="width: 36px; height: 36px; border-radius: 8px; background: {% if u.role == 'main_admin' %}#DCFCE7; color: #166534;{% elif u.role == 'label_printer' %}#F3E8FF; color: #7E22CE;{% else %}#E0F2FE; color: #0369A1;{% endif %} display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px;">
+                                    {% if u.role == 'main_admin' %}👑{% elif u.role == 'label_printer' %}🏷️{% else %}🏪{% endif %}
                                 </div>
                                 <div>
                                     <div style="font-weight: 700; color: #0F172A;">{{ u.display_name }}</div>
@@ -1658,6 +1665,10 @@
                             <span style="background: #E0F2FE; color: #0369A1; font-weight: 700; font-size: 11px; padding: 3px 9px; border-radius: 12px; border: 1px solid #BAE6FD;">
                                 🏪 Branch Admin
                             </span>
+                            {% elif u.role == 'label_printer' %}
+                            <span style="background: #F3E8FF; color: #7E22CE; font-weight: 700; font-size: 11px; padding: 3px 9px; border-radius: 12px; border: 1px solid #D8B4FE;">
+                                🏷️ Province Label Printer
+                            </span>
                             {% else %}
                             <span style="background: #FEF3C7; color: #92400E; font-weight: 700; font-size: 11px; padding: 3px 9px; border-radius: 12px; border: 1px solid #FCD34D;">
                                 ⚡ Branch Cashier
@@ -1668,6 +1679,10 @@
                             {% if u.role == 'main_admin' %}
                             <span style="color: #15803D; font-weight: 600; font-size: 12px;">
                                 🌐 All Branches & Main HQ
+                            </span>
+                            {% elif u.role == 'label_printer' and not u.branch_id %}
+                            <span style="color: #7E22CE; font-weight: 600; font-size: 12px;">
+                                🌐 All Branches & Stores
                             </span>
                             {% elif u.branch_id %}
                             <span style="display: inline-flex; align-items: center; gap: 5px; background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 6px; padding: 3px 8px; font-size: 11.5px; font-weight: 700; color: #1E293B;">
@@ -1687,6 +1702,8 @@
                                 {% set p = u.permissions_json or {} %}
                                 {% if u.role == 'main_admin' %}
                                     <span style="font-size: 10px; background: #F1F5F9; color: #334155; padding: 1px 6px; border-radius: 4px; font-weight: 600;">Full Superuser</span>
+                                {% elif u.role == 'label_printer' %}
+                                    <span style="font-size: 10px; background: #F3E8FF; color: #7E22CE; padding: 2px 7px; border-radius: 4px; font-weight: 700;">🏷️ View Orders &amp; Print Labels Only</span>
                                 {% else %}
                                     {% if p.pos %}<span style="font-size: 10px; background: #E0F2FE; color: #0284C7; padding: 1px 5px; border-radius: 4px; font-weight: 600;">POS</span>{% endif %}
                                     {% if p.sales_orders %}<span style="font-size: 10px; background: #E0F2FE; color: #0284C7; padding: 1px 5px; border-radius: 4px; font-weight: 600;">Orders</span>{% endif %}
@@ -2530,18 +2547,20 @@
                     <option value="branch_admin">🏪 Branch Admin (គ្រប់គ្រងតែសាខាកំណត់ - Allowed Branch Only)</option>
                     <option value="main_admin">👑 Main Store Admin (គ្រប់គ្រងប្រព័ន្ធទាំងមូល - All Access)</option>
                     <option value="branch_cashier">⚡ Branch Cashier (គិតលុយ POS ប្រចាំសាខា)</option>
+                    <option value="label_printer">🏷️ Province Delivery / Label Printer (ព្រីនឡាបែលដឹកជញ្ជូនខេត្ត)</option>
                 </select>
             </div>
 
             <!-- Allowable Branch Selection (Conditional) -->
             <div id="allowableBranchContainer" style="background: #F0F9FF; border: 1.5px solid #BAE6FD; border-radius: 10px; padding: 14px 18px; margin-bottom: 18px;">
-                <label class="form-label" style="font-weight: 800; font-size: 12px; color: #0369A1; margin-bottom: 4px;">
+                <label class="form-label" id="allowableBranchLabel" style="font-weight: 800; font-size: 12px; color: #0369A1; margin-bottom: 4px;">
                     🏪 Assigned Allowable Branch (សាខាដែលអនុញ្ញាតអោយគ្រប់គ្រង) *
                 </label>
-                <p style="font-size: 11.5px; color: #0284C7; margin-bottom: 8px;">
+                <p id="allowableBranchDesc" style="font-size: 11.5px; color: #0284C7; margin-bottom: 8px;">
                     This Branch Admin will ONLY be permitted to access and control data within this designated branch.
                 </p>
                 <select name="branch_id" id="modalBranchId" class="form-input" style="background: #FFFFFF;">
+                    <option value="" id="allBranchesOption" style="display: none;">🌐 All Branches &amp; Stores (សាខាទាំងអស់ - Recommended for Label Printer)</option>
                     {% for b in all_branches_list %}
                     <option value="{{ b.id }}">{{ b.name }} ({{ b.code }})</option>
                     {% endfor %}
@@ -2552,8 +2571,12 @@
                 👑 Main Store Admin has complete access to Main Store HQ and all branches simultaneously.
             </div>
 
+            <div id="labelPrinterNotice" style="display: none; background: #FAF5FF; border: 1.5px solid #D8B4FE; border-radius: 10px; padding: 12px 18px; margin-bottom: 18px; font-size: 12px; color: #6B21A8; font-weight: 600; line-height: 1.45;">
+                🏷️ <strong>Province Delivery Label Printer Mode:</strong> When this user logs in, they go straight to the dedicated <strong>Province Delivery Label Station</strong>. They can search orders by Customer Name, SO#, or Phone, check order items, and print 80×100mm case delivery stickers — with no access to editing orders, products, prices, or settings.
+            </div>
+
             <!-- Granular Permissions Grid -->
-            <div style="margin-bottom: 18px;">
+            <div id="granularPermsSection" style="margin-bottom: 18px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                     <label class="form-label" style="font-weight: 700; font-size: 12px; color: #334155; margin: 0;">
                         Granular Permissions (កំណត់សិទ្ធិលម្អិត)
@@ -3261,12 +3284,14 @@ function editUser(u) {
     document.getElementById('modalPasswordHint').textContent = '(Leave blank to keep unchanged)';
     document.getElementById('modalPhone').value = u.phone || '';
     document.getElementById('modalRole').value = u.role || 'branch_admin';
-    if (u.branch_id) {
-        document.getElementById('modalBranchId').value = u.branch_id;
-    }
     document.getElementById('modalIsActive').checked = (u.is_active !== false);
 
     onRoleChange();
+    if (u.branch_id) {
+        document.getElementById('modalBranchId').value = String(u.branch_id);
+    } else if (u.role === 'label_printer') {
+        document.getElementById('modalBranchId').value = '';
+    }
 
     let p = u.permissions_json || {};
     if (typeof p === 'string') {
@@ -3291,14 +3316,52 @@ function editUser(u) {
 function onRoleChange() {
     const role = document.getElementById('modalRole').value;
     const branchContainer = document.getElementById('allowableBranchContainer');
+    const branchLabel = document.getElementById('allowableBranchLabel');
+    const branchDesc = document.getElementById('allowableBranchDesc');
+    const branchSelect = document.getElementById('modalBranchId');
+    const allBranchesOpt = document.getElementById('allBranchesOption');
     const mainNotice = document.getElementById('mainAdminNotice');
+    const labelNotice = document.getElementById('labelPrinterNotice');
+    const permsSection = document.getElementById('granularPermsSection');
+
     if (role === 'main_admin') {
         if (branchContainer) branchContainer.style.display = 'none';
         if (mainNotice) mainNotice.style.display = 'block';
+        if (labelNotice) labelNotice.style.display = 'none';
+        if (permsSection) permsSection.style.display = 'block';
         setAllPerms(true);
+    } else if (role === 'label_printer') {
+        if (branchContainer) branchContainer.style.display = 'block';
+        if (mainNotice) mainNotice.style.display = 'none';
+        if (labelNotice) labelNotice.style.display = 'block';
+        if (permsSection) permsSection.style.display = 'none';
+        if (allBranchesOpt) {
+            allBranchesOpt.style.display = '';
+            allBranchesOpt.disabled = false;
+        }
+        if (branchLabel) branchLabel.textContent = '🌐 Order Visibility Scope (វិសាលភាពការមើលអ័រឌ័រ)';
+        if (branchDesc) branchDesc.textContent = 'Choose "All Branches & Stores" so the label printer can view & print labels for orders from every branch, or lock them to one branch.';
+        if (branchSelect && !branchSelect.value) {
+            branchSelect.value = '';
+        } else if (branchSelect && document.getElementById('modalUserId').value === '') {
+            branchSelect.value = '';
+        }
+        setAllPerms(false);
     } else {
         if (branchContainer) branchContainer.style.display = 'block';
         if (mainNotice) mainNotice.style.display = 'none';
+        if (labelNotice) labelNotice.style.display = 'none';
+        if (permsSection) permsSection.style.display = 'block';
+        if (allBranchesOpt) {
+            allBranchesOpt.style.display = 'none';
+            allBranchesOpt.disabled = true;
+        }
+        if (branchLabel) branchLabel.textContent = '🏪 Assigned Allowable Branch (សាខាដែលអនុញ្ញាតអោយគ្រប់គ្រង) *';
+        if (branchDesc) branchDesc.textContent = 'This user will ONLY be permitted to access and control data within this designated branch.';
+        if (branchSelect && branchSelect.value === '') {
+            const firstBranch = Array.from(branchSelect.options).find(opt => opt.value !== '');
+            if (firstBranch) branchSelect.value = firstBranch.value;
+        }
     }
 }
 

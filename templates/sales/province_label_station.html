@@ -1,0 +1,2145 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Province Delivery Label Station — {{ company.name if company else 'inFlow Premium' }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Battambang:wght@400;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        @font-face {
+            font-family: 'SystemKhmerBattambang';
+            src: local('Khmer OS Battambang'), local('KhmerOSBattambang');
+            unicode-range: U+1780-17FF, U+19E0-19FF;
+            font-weight: 100 900;
+            font-style: normal;
+        }
+
+        :root {
+            --bg-app: #F1F5F9;
+            --bg-card: #FFFFFF;
+            --border: #E2E8F0;
+            --border-strong: #CBD5E1;
+            --text-main: #0F172A;
+            --text-muted: #64748B;
+            --primary: #2563EB;
+            --primary-hover: #1D4ED8;
+            --primary-soft: #EFF6FF;
+            --success: #059669;
+            --success-hover: #047857;
+            --success-soft: #ECFDF5;
+            --warning: #D97706;
+            --warning-soft: #FFFBEB;
+            --danger: #DC2626;
+            --font-main: 'SystemKhmerBattambang', 'Inter', 'Khmer OS Battambang', 'Battambang', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-mono: 'JetBrains Mono', 'Consolas', monospace;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            background: var(--bg-app);
+            color: var(--text-main);
+            font-family: var(--font-main);
+            font-size: 14px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .app-shell {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Top Navigation Bar */
+        .topbar {
+            background: #0F172A;
+            color: #FFFFFF;
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-shrink: 0;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.2);
+            z-index: 20;
+        }
+
+        .brand-wrap {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .brand-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #0EA5E9, #2563EB);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            flex-shrink: 0;
+            box-shadow: 0 3px 10px rgba(37, 99, 235, 0.35);
+        }
+
+        .brand-title {
+            font-size: 15.5px;
+            font-weight: 800;
+            line-height: 1.2;
+            color: #FFFFFF;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .brand-sub {
+            font-size: 11.5px;
+            color: #94A3B8;
+            line-height: 1.2;
+        }
+
+        .topbar-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .user-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #1E293B;
+            border: 1px solid #334155;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 12.5px;
+            color: #E2E8F0;
+            font-weight: 600;
+        }
+
+        .user-role-tag {
+            background: #0369A1;
+            color: #E0F2FE;
+            font-size: 10.5px;
+            padding: 2px 7px;
+            border-radius: 999px;
+            font-weight: 700;
+        }
+
+        .top-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 13px;
+            border-radius: 8px;
+            font-size: 12.5px;
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: all 0.15s ease;
+            font-family: inherit;
+        }
+
+        .top-btn-erp {
+            background: #1E293B;
+            color: #E2E8F0;
+            border-color: #334155;
+        }
+        .top-btn-erp:hover {
+            background: #334155;
+            color: #FFFFFF;
+        }
+
+        .top-btn-logout {
+            background: rgba(220, 38, 38, 0.16);
+            color: #FCA5A5;
+            border-color: rgba(239, 68, 68, 0.35);
+        }
+        .top-btn-logout:hover {
+            background: #DC2626;
+            color: #FFFFFF;
+        }
+
+        /* Search & Filter Strip */
+        .filter-bar {
+            background: #FFFFFF;
+            border-bottom: 1px solid var(--border);
+            padding: 12px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            flex-shrink: 0;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+            z-index: 15;
+        }
+
+        .search-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .search-box {
+            flex: 1;
+            min-width: 260px;
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .search-box svg {
+            position: absolute;
+            left: 14px;
+            color: #64748B;
+            pointer-events: none;
+        }
+
+        .search-input {
+            width: 100%;
+            height: 44px;
+            padding: 0 42px 0 42px;
+            border: 2px solid var(--border-strong);
+            border-radius: 10px;
+            font-size: 14.5px;
+            font-weight: 600;
+            color: var(--text-main);
+            background: #F8FAFC;
+            font-family: inherit;
+            outline: none;
+            transition: all 0.15s ease;
+        }
+
+        .search-input:focus {
+            background: #FFFFFF;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+        }
+
+        .search-clear-btn {
+            position: absolute;
+            right: 10px;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: none;
+            background: #E2E8F0;
+            color: #475569;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        .search-clear-btn:hover {
+            background: #CBD5E1;
+            color: #0F172A;
+        }
+
+        .refresh-btn {
+            height: 44px;
+            padding: 0 16px;
+            border-radius: 10px;
+            border: 1.5px solid var(--border-strong);
+            background: #FFFFFF;
+            color: var(--text-main);
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-family: inherit;
+        }
+        .refresh-btn:hover {
+            background: #F8FAFC;
+            border-color: #94A3B8;
+        }
+
+        .pills-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .pill-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .pill-group-label {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-right: 2px;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .filter-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 11px;
+            border-radius: 999px;
+            border: 1.5px solid var(--border);
+            background: #FFFFFF;
+            color: #334155;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.14s ease;
+            font-family: inherit;
+        }
+        .filter-pill:hover {
+            border-color: #94A3B8;
+            background: #F8FAFC;
+        }
+        .filter-pill.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #FFFFFF;
+            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+        }
+
+        .branch-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+
+        .result-meta {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        /* Main Split Workspace */
+        .workspace {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 390px 1fr;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        /* Left Column: Orders List */
+        .orders-pane {
+            background: #F8FAFC;
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .orders-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        .order-card {
+            background: #FFFFFF;
+            border: 1.5px solid var(--border);
+            border-radius: 12px;
+            padding: 12px 13px;
+            cursor: pointer;
+            transition: all 0.14s ease;
+            position: relative;
+        }
+
+        .order-card:hover {
+            border-color: #93C5FD;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+        }
+
+        .order-card.active {
+            border-color: var(--primary);
+            background: #EFF6FF;
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.14);
+        }
+
+        .oc-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            margin-bottom: 6px;
+            flex-wrap: wrap;
+        }
+
+        .oc-so {
+            font-family: var(--font-mono);
+            font-size: 13.5px;
+            font-weight: 800;
+            color: #0F172A;
+        }
+
+        .oc-badges {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 10.5px;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 999px;
+            line-height: 1.3;
+        }
+
+        .badge-branch {
+            background: #F1F5F9;
+            color: #1E293B;
+            border: 1px solid #CBD5E1;
+        }
+
+        .badge-paid {
+            background: #DCFCE7;
+            color: #166534;
+        }
+
+        .badge-open {
+            background: #FEF3C7;
+            color: #92400E;
+        }
+
+        .badge-printed {
+            background: #059669;
+            color: #FFFFFF;
+        }
+
+        .oc-customer {
+            font-size: 14.5px;
+            font-weight: 800;
+            color: #0F172A;
+            margin-bottom: 3px;
+            line-height: 1.3;
+        }
+
+        .oc-phone {
+            font-family: var(--font-mono);
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #0369A1;
+            margin-bottom: 4px;
+        }
+
+        .oc-address {
+            font-size: 12px;
+            color: #475569;
+            line-height: 1.35;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            margin-bottom: 7px;
+        }
+
+        .oc-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-top: 7px;
+            border-top: 1px dashed #E2E8F0;
+            font-size: 11.5px;
+            color: #64748B;
+            font-weight: 600;
+        }
+
+        .oc-carrier-tag {
+            background: #E0F2FE;
+            color: #075985;
+            padding: 1px 7px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 11px;
+        }
+
+        .load-more-btn {
+            width: 100%;
+            padding: 10px;
+            border-radius: 10px;
+            border: 1.5px dashed var(--border-strong);
+            background: #FFFFFF;
+            color: var(--primary);
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .load-more-btn:hover {
+            background: #EFF6FF;
+            border-color: var(--primary);
+        }
+
+        /* Right Column: Detail & Label Config */
+        .detail-pane {
+            overflow-y: auto;
+            padding: 18px 22px 36px;
+            background: var(--bg-app);
+            min-height: 0;
+        }
+
+        .empty-state {
+            height: 100%;
+            min-height: 360px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: var(--text-muted);
+            padding: 30px;
+        }
+
+        .empty-state-icon {
+            font-size: 54px;
+            margin-bottom: 12px;
+        }
+
+        .detail-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.95fr);
+            gap: 18px;
+            align-items: start;
+        }
+
+        .card {
+            background: #FFFFFF;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 13px 16px;
+            border-bottom: 1px solid var(--border);
+            background: #F8FAFC;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .card-title {
+            font-size: 14px;
+            font-weight: 800;
+            color: #0F172A;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .card-body {
+            padding: 16px;
+        }
+
+        /* Order Summary Header */
+        .order-hero {
+            background: #FFFFFF;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px 18px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        }
+
+        .hero-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+
+        .hero-so {
+            font-family: var(--font-mono);
+            font-size: 22px;
+            font-weight: 800;
+            color: #0F172A;
+            line-height: 1.1;
+        }
+
+        .hero-meta-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 6px;
+            font-size: 12.5px;
+            color: #475569;
+            font-weight: 600;
+        }
+
+        .hero-amount-box {
+            text-align: right;
+            background: #F8FAFC;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 8px 14px;
+        }
+
+        .hero-total-val {
+            font-family: var(--font-mono);
+            font-size: 20px;
+            font-weight: 800;
+            color: #0F172A;
+        }
+
+        .hero-cust-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            padding-top: 12px;
+            border-top: 1px solid #F1F5F9;
+        }
+
+        .info-tile {
+            background: #F8FAFC;
+            border: 1px solid #E2E8F0;
+            border-radius: 10px;
+            padding: 9px 12px;
+        }
+
+        .info-tile-label {
+            font-size: 11px;
+            font-weight: 700;
+            color: #64748B;
+            text-transform: uppercase;
+            margin-bottom: 3px;
+        }
+
+        .info-tile-val {
+            font-size: 14px;
+            font-weight: 800;
+            color: #0F172A;
+            word-break: break-word;
+        }
+
+        .remarks-banner {
+            margin-top: 10px;
+            background: #FFFBEB;
+            border: 1.5px solid #FDE68A;
+            color: #92400E;
+            border-radius: 10px;
+            padding: 9px 12px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        /* Items Checklist Table */
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .items-table th {
+            text-align: left;
+            font-size: 11.5px;
+            font-weight: 800;
+            color: #64748B;
+            text-transform: uppercase;
+            padding: 9px 10px;
+            background: #F8FAFC;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .items-table td {
+            padding: 10px;
+            border-bottom: 1px solid #F1F5F9;
+            vertical-align: middle;
+        }
+
+        .items-table tr.item-checked {
+            background: #F0FDF4;
+        }
+
+        .item-check {
+            width: 20px;
+            height: 20px;
+            accent-color: #059669;
+            cursor: pointer;
+        }
+
+        .item-thumb {
+            width: 44px;
+            height: 44px;
+            border-radius: 8px;
+            object-fit: cover;
+            border: 1px solid #E2E8F0;
+            background: #F8FAFC;
+            display: block;
+        }
+
+        .item-thumb-placeholder {
+            width: 44px;
+            height: 44px;
+            border-radius: 8px;
+            border: 1px solid #E2E8F0;
+            background: #F1F5F9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            color: #94A3B8;
+        }
+
+        .item-name {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: #0F172A;
+            line-height: 1.3;
+        }
+
+        .item-sku {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: #64748B;
+            margin-top: 2px;
+        }
+
+        .qty-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: #EFF6FF;
+            color: #1D4ED8;
+            border: 1px solid #BFDBFE;
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-family: var(--font-mono);
+            font-size: 13.5px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        /* Label Print Form */
+        .form-section {
+            margin-bottom: 15px;
+        }
+
+        .form-label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12.5px;
+            font-weight: 800;
+            color: #334155;
+            margin-bottom: 6px;
+        }
+
+        .carrier-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+        }
+
+        .carrier-btn {
+            padding: 8px 12px;
+            border-radius: 9px;
+            border: 1.5px solid var(--border-strong);
+            background: #FFFFFF;
+            color: #1E293B;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.14s ease;
+            font-family: inherit;
+        }
+        .carrier-btn:hover {
+            border-color: var(--primary);
+            background: #F8FAFC;
+        }
+        .carrier-btn.selected {
+            background: #0F172A;
+            border-color: #0F172A;
+            color: #FFFFFF;
+            box-shadow: 0 3px 8px rgba(15, 23, 42, 0.2);
+        }
+
+        .case-stepper-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .stepper-box {
+            display: inline-flex;
+            align-items: center;
+            border: 2px solid var(--border-strong);
+            border-radius: 10px;
+            overflow: hidden;
+            background: #FFFFFF;
+        }
+
+        .stepper-btn {
+            width: 42px;
+            height: 42px;
+            border: none;
+            background: #F1F5F9;
+            color: #0F172A;
+            font-size: 20px;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .stepper-btn:hover {
+            background: #E2E8F0;
+        }
+
+        .stepper-input {
+            width: 64px;
+            height: 42px;
+            border: none;
+            text-align: center;
+            font-family: var(--font-mono);
+            font-size: 18px;
+            font-weight: 800;
+            color: #0F172A;
+            outline: none;
+        }
+
+        .quick-case-btn {
+            min-width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            border: 1.5px solid var(--border);
+            background: #F8FAFC;
+            color: #334155;
+            font-family: var(--font-mono);
+            font-size: 12.5px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .quick-case-btn:hover,
+        .quick-case-btn.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #FFFFFF;
+        }
+
+        .field-input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1.5px solid var(--border-strong);
+            border-radius: 9px;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: #0F172A;
+            font-family: inherit;
+            outline: none;
+            background: #FFFFFF;
+        }
+        .field-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+
+        .cod-quick-row {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-top: 6px;
+        }
+
+        .cod-pill {
+            padding: 4px 9px;
+            border-radius: 6px;
+            border: 1px solid #CBD5E1;
+            background: #F8FAFC;
+            color: #334155;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .cod-pill:hover {
+            background: #EFF6FF;
+            border-color: #93C5FD;
+            color: #1D4ED8;
+        }
+
+        /* Live Mini Sticker Preview */
+        .mini-sticker-wrap {
+            background: #E2E8F0;
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .mini-sticker {
+            width: 100%;
+            max-width: 280px;
+            background: #FFFFFF;
+            border: 2.5px solid #000000;
+            padding: 7px;
+            color: #000000;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+        }
+
+        .ms-carrier {
+            background: #000000;
+            color: #FFFFFF;
+            text-align: center;
+            font-weight: 800;
+            font-size: 12.5px;
+            padding: 3px 4px;
+        }
+
+        .ms-meta {
+            display: flex;
+            justify-content: space-between;
+            font-family: var(--font-mono);
+            font-size: 10.5px;
+            font-weight: 800;
+            border-bottom: 1.5px solid #000000;
+            padding: 3px 0;
+        }
+
+        .ms-box {
+            border: 1.5px solid #000000;
+            padding: 4px 6px;
+            margin-top: 4px;
+        }
+
+        .ms-box-title {
+            font-size: 8.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+            color: #000000;
+        }
+
+        .ms-address {
+            font-size: 12px;
+            font-weight: 800;
+            line-height: 1.25;
+            margin-top: 2px;
+            word-break: break-word;
+        }
+
+        .ms-note {
+            margin-top: 3px;
+            padding-top: 3px;
+            border-top: 1px dashed #000000;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .ms-receiver {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .ms-phone {
+            border: 1.5px dashed #000000;
+            padding: 2px 6px;
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .ms-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px;
+            margin-top: 4px;
+        }
+
+        .ms-cell {
+            border: 1.5px solid #000000;
+            text-align: center;
+            padding: 3px;
+        }
+
+        .ms-cell-val {
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 900;
+        }
+
+        /* Primary Print Buttons */
+        .print-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        .btn-print-main {
+            width: 100%;
+            padding: 14px 18px;
+            border-radius: 12px;
+            border: none;
+            background: linear-gradient(135deg, #059669, #047857);
+            color: #FFFFFF;
+            font-size: 15.5px;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            box-shadow: 0 6px 16px rgba(5, 150, 105, 0.3);
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+            font-family: inherit;
+        }
+        .btn-print-main:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(5, 150, 105, 0.38);
+        }
+        .btn-print-main:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .btn-sec {
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1.5px solid var(--border-strong);
+            background: #FFFFFF;
+            color: #1E293B;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-family: inherit;
+        }
+        .btn-sec:hover {
+            background: #F8FAFC;
+            border-color: #94A3B8;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #0F172A;
+            color: #FFFFFF;
+            padding: 11px 18px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+            z-index: 9999;
+            opacity: 0;
+            transform: translateY(10px);
+            pointer-events: none;
+            transition: all 0.2s ease;
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .toast.success {
+            background: #059669;
+        }
+        .toast.error {
+            background: #DC2626;
+        }
+
+        /* Add Carrier Modal */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            padding: 16px;
+        }
+        .modal-box {
+            width: 100%;
+            max-width: 390px;
+            background: #FFFFFF;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 20px 40px rgba(15, 23, 42, 0.3);
+        }
+        .modal-head {
+            background: #0F172A;
+            color: #FFFFFF;
+            padding: 13px 16px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .modal-body {
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .modal-foot {
+            padding: 12px 16px;
+            background: #F8FAFC;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        @media (max-width: 1150px) {
+            .detail-grid {
+                grid-template-columns: 1fr;
+            }
+            .hero-cust-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 860px) {
+            .app-shell {
+                height: auto;
+                min-height: 100vh;
+                overflow: visible;
+            }
+            .workspace {
+                grid-template-columns: 1fr;
+                overflow: visible;
+            }
+            .orders-pane {
+                max-height: 44vh;
+                border-right: none;
+                border-bottom: 2px solid var(--border);
+            }
+            .detail-pane {
+                overflow: visible;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+        <div class="brand-wrap">
+            <div class="brand-icon">🏷️</div>
+            <div>
+                <div class="brand-title">Province Delivery Label Station — ព្រីនឡាបែលដឹកជញ្ជូនខេត្ត</div>
+                <div class="brand-sub">Search branch orders, check items, and print 80×100mm case stickers</div>
+            </div>
+        </div>
+        <div class="topbar-right">
+            <div class="user-pill">
+                <span>👤 {{ current_user.display_name if current_user else 'User' }}</span>
+                {% if locked_branch_id and branches %}
+                <span class="user-role-tag">🏪 {{ branches[0].code }}</span>
+                {% else %}
+                <span class="user-role-tag">🌐 All Branches</span>
+                {% endif %}
+            </div>
+            {% if can_return_erp %}
+            <a href="{{ url_for('dashboard.index') }}" class="top-btn top-btn-erp">← Back to ERP</a>
+            {% endif %}
+            <a href="{{ url_for('auth.logout') }}" class="top-btn top-btn-logout">🚪 Logout</a>
+        </div>
+    </header>
+
+    <!-- Search & Filter Bar -->
+    <section class="filter-bar">
+        <div class="search-row">
+            <div class="search-box">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input
+                    type="text"
+                    id="searchInput"
+                    class="search-input"
+                    placeholder="Search by Customer Name, SO Number, or Phone... / ស្វែងរកតាមឈ្មោះអតិថិជន លេខ SO ឬលេខទូរស័ព្ទ..."
+                    autocomplete="off"
+                    autofocus
+                >
+                <button type="button" id="searchClearBtn" class="search-clear-btn" onclick="clearSearch()" title="Clear search">✕</button>
+            </div>
+            <button type="button" class="refresh-btn" onclick="fetchOrders(true)">
+                🔄 Refresh
+            </button>
+        </div>
+
+        <div class="pills-row">
+            <div class="pill-group">
+                <span class="pill-group-label">Store / សាខា:</span>
+                {% if locked_branch_id and branches %}
+                <button type="button" class="filter-pill active" data-branch="{{ locked_branch_id }}">
+                    <span class="branch-dot" style="background: {{ branches[0].color or '#2563EB' }};"></span>
+                    {{ branches[0].name }} ({{ branches[0].code }})
+                </button>
+                {% else %}
+                <button type="button" class="filter-pill active" data-branch="all" onclick="setBranchFilter('all', this)">
+                    🌐 All Stores
+                </button>
+                <button type="button" class="filter-pill" data-branch="branches" onclick="setBranchFilter('branches', this)">
+                    🏪 All Branches
+                </button>
+                <button type="button" class="filter-pill" data-branch="main" onclick="setBranchFilter('main', this)">
+                    🏢 Main HQ
+                </button>
+                {% for b in branches %}
+                <button type="button" class="filter-pill" data-branch="{{ b.id }}" onclick="setBranchFilter('{{ b.id }}', this)">
+                    <span class="branch-dot" style="background: {{ b.color or '#0EA5E9' }};"></span>
+                    {{ b.code }} — {{ b.name }}
+                </button>
+                {% endfor %}
+                {% endif %}
+            </div>
+
+            <div class="pill-group">
+                <span class="pill-group-label">Status:</span>
+                <button type="button" class="filter-pill active" data-status="ALL" onclick="setStatusFilter('ALL', this)">All</button>
+                <button type="button" class="filter-pill" data-status="OPEN" onclick="setStatusFilter('OPEN', this)">Open / Unpaid</button>
+                <button type="button" class="filter-pill" data-status="PAID" onclick="setStatusFilter('PAID', this)">Paid</button>
+
+                <span class="pill-group-label" style="margin-left: 8px;">Date:</span>
+                <button type="button" class="filter-pill active" data-date="All" onclick="setDateFilter('All', this)">All</button>
+                <button type="button" class="filter-pill" data-date="Today" onclick="setDateFilter('Today', this)">Today</button>
+                <button type="button" class="filter-pill" data-date="7d" onclick="setDateFilter('7d', this)">7d</button>
+                <button type="button" class="filter-pill" data-date="30d" onclick="setDateFilter('30d', this)">30d</button>
+            </div>
+
+            <div class="result-meta" id="resultMeta">Loading orders...</div>
+        </div>
+    </section>
+
+    <!-- Main Split Workspace -->
+    <main class="workspace">
+        <!-- Left Pane: Order List -->
+        <aside class="orders-pane">
+            <div class="orders-list" id="ordersList">
+                <div style="text-align:center; color:#64748B; padding: 36px 16px; font-weight:600;">
+                    Loading orders...
+                </div>
+            </div>
+        </aside>
+
+        <!-- Right Pane: Order Check & Label Print -->
+        <section class="detail-pane" id="detailPane">
+            <div class="empty-state" id="emptyState">
+                <div class="empty-state-icon">📦</div>
+                <h2 style="margin: 0 0 8px; color: #0F172A; font-size: 19px;">Select an Order to Check & Print Label</h2>
+                <p style="margin: 0; max-width: 440px; line-height: 1.5; font-size: 13.5px;">
+                    Search by <strong>Customer Name</strong>, <strong>SO Number</strong>, or <strong>Phone Number</strong> on top,
+                    verify the order items on the left, set carrier &amp; number of cases, then print your 80×100mm province delivery sticker.
+                </p>
+            </div>
+
+            <div id="orderDetailContainer" style="display: none;">
+                <!-- Order Summary Banner -->
+                <div class="order-hero">
+                    <div class="hero-top">
+                        <div>
+                            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                                <span class="hero-so" id="detOrderNumber">SO-000000</span>
+                                <span class="badge badge-branch" id="detBranchBadge">HQ</span>
+                                <span class="badge" id="detPaymentBadge">OPEN</span>
+                                <span class="badge badge-printed" id="detPrintedBadge" style="display:none;">✓ Printed</span>
+                            </div>
+                            <div class="hero-meta-row">
+                                <span>📅 <strong id="detOrderDate">-</strong></span>
+                                <span>•</span>
+                                <span>📦 <strong id="detItemSummary">0 items</strong></span>
+                                <span id="detBillerWrap" style="display:none;">• 👤 <strong id="detBiller"></strong></span>
+                            </div>
+                        </div>
+                        <div class="hero-amount-box">
+                            <div style="font-size:11px; font-weight:700; color:#64748B; text-transform:uppercase;">Order Total / សរុប</div>
+                            <div class="hero-total-val" id="detTotalAmount">$0.00</div>
+                            <div style="font-size:11.5px; font-weight:700; color:#059669;" id="detBalanceLine">Balance: $0.00</div>
+                        </div>
+                    </div>
+
+                    <div class="hero-cust-grid">
+                        <div class="info-tile">
+                            <div class="info-tile-label">👤 Customer / អតិថិជន</div>
+                            <div class="info-tile-val" id="detCustomerName">-</div>
+                        </div>
+                        <div class="info-tile">
+                            <div class="info-tile-label">📞 Phone / លេខទូរស័ព្ទ</div>
+                            <div class="info-tile-val" id="detCustomerPhone" style="font-family: var(--font-mono); color: #0369A1;">-</div>
+                        </div>
+                        <div class="info-tile">
+                            <div class="info-tile-label">📍 Address / អាសយដ្ឋាន</div>
+                            <div class="info-tile-val" id="detCustomerAddress">-</div>
+                        </div>
+                    </div>
+
+                    <div class="remarks-banner" id="detRemarksBanner" style="display: none;">
+                        📝 Order Remarks: <span id="detRemarksText"></span>
+                    </div>
+                </div>
+
+                <!-- Two-Column Detail Grid: Items Checklist + Print Sticker Form -->
+                <div class="detail-grid">
+                    <!-- Left Card: Items Checklist -->
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title">
+                                <span>📋</span>
+                                <span>Check Order Items (ពិនិត្យទំនិញក្នុងអ័រឌ័រ)</span>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <span id="packedProgressBadge" style="font-size:12px; font-weight:800; color:#059669; background:#ECFDF5; padding:3px 9px; border-radius:999px;">0 / 0 checked</span>
+                                <button type="button" class="cod-pill" onclick="toggleCheckAllItems()">✓ Check All</button>
+                            </div>
+                        </div>
+                        <div style="overflow-x: auto;">
+                            <table class="items-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width:36px; text-align:center;">✓</th>
+                                        <th style="width:56px;">Photo</th>
+                                        <th>Product / ទំនិញ</th>
+                                        <th style="text-align:right; width:120px;">Qty / ចំនួន</th>
+                                        <th style="text-align:right; width:90px;">Subtotal</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="detItemsTbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Right Card: Delivery Label Controls & Print -->
+                    <div class="card">
+                        <div class="card-header" style="background: #0F172A; color: #FFFFFF;">
+                            <div class="card-title" style="color: #FFFFFF;">
+                                <span>🏷️</span>
+                                <span>Delivery Sticker (80×100mm)</span>
+                            </div>
+                            <span style="font-size:11.5px; color:#38BDF8; font-weight:700;">Thermal Case Label</span>
+                        </div>
+                        <div class="card-body">
+                            <!-- Carrier Selection -->
+                            <div class="form-section">
+                                <div class="form-label">
+                                    <span>🚚 Delivery Carrier / ក្រុមហ៊ុនដឹកជញ្ជូន</span>
+                                    <button type="button" class="cod-pill" onclick="openAddCarrierModal()">+ Add Carrier</button>
+                                </div>
+                                <div class="carrier-grid" id="carrierGrid"></div>
+                            </div>
+
+                            <!-- Cases Count -->
+                            <div class="form-section">
+                                <div class="form-label">
+                                    <span>📦 Number of Cases / ចំនួនកេស (Stickers)</span>
+                                    <span id="caseHintText" style="color: #2563EB; font-weight: 800;">Prints 1 sticker (1/1)</span>
+                                </div>
+                                <div class="case-stepper-wrap">
+                                    <div class="stepper-box">
+                                        <button type="button" class="stepper-btn" onclick="stepCases(-1)">−</button>
+                                        <input type="number" id="inputCases" class="stepper-input" value="1" min="1" max="99" oninput="onLabelFormChange()">
+                                        <button type="button" class="stepper-btn" onclick="stepCases(1)">+</button>
+                                    </div>
+                                    <button type="button" class="quick-case-btn" onclick="setCases(1)">1</button>
+                                    <button type="button" class="quick-case-btn" onclick="setCases(2)">2</button>
+                                    <button type="button" class="quick-case-btn" onclick="setCases(3)">3</button>
+                                    <button type="button" class="quick-case-btn" onclick="setCases(4)">4</button>
+                                    <button type="button" class="quick-case-btn" onclick="setCases(5)">5</button>
+                                    <button type="button" class="quick-case-btn" onclick="setCases(6)">6</button>
+                                    <button type="button" class="quick-case-btn" onclick="setCases(8)">8</button>
+                                    <button type="button" class="quick-case-btn" onclick="setCases(10)">10</button>
+                                </div>
+                            </div>
+
+                            <!-- Destination / Address -->
+                            <div class="form-section">
+                                <label class="form-label" for="inputAddress">
+                                    <span>📍 Province / Delivery Address (ខេត្ត / អាសយដ្ឋានដឹកជញ្ជូន)</span>
+                                </label>
+                                <input type="text" id="inputAddress" class="field-input" placeholder="e.g. សៀមរាប / Battambang / Kampong Cham..." oninput="onLabelFormChange()">
+                            </div>
+
+                            <!-- Product Cost / COD -->
+                            <div class="form-section">
+                                <label class="form-label" for="inputCodAmount">
+                                    <span>💵 Product Cost / COD on Label ($)</span>
+                                </label>
+                                <input type="number" id="inputCodAmount" class="field-input" step="0.01" min="0" value="0.00" style="font-family: var(--font-mono); font-weight: 800;" oninput="onLabelFormChange()">
+                                <div class="cod-quick-row">
+                                    <button type="button" class="cod-pill" id="btnCodBalance" onclick="applyCodPreset('balance')">Balance Due</button>
+                                    <button type="button" class="cod-pill" id="btnCodTotal" onclick="applyCodPreset('total')">Order Total</button>
+                                    <button type="button" class="cod-pill" onclick="applyCodPreset('zero')">$0.00 (Paid)</button>
+                                </div>
+                            </div>
+
+                            <!-- Delivery Note -->
+                            <div class="form-section">
+                                <label class="form-label" for="inputDeliveryNotes">
+                                    <span>🚕 Delivery Note / ចំណាំ (Taxi / Phone / Fragile)</span>
+                                </label>
+                                <input type="text" id="inputDeliveryNotes" class="field-input" placeholder="e.g. ឡានឈ្នួល 012 345 678 / ទំនិញងាយបែក..." oninput="onLabelFormChange()">
+                            </div>
+
+                            <!-- Live Mini Sticker Preview -->
+                            <div class="mini-sticker-wrap">
+                                <div class="mini-sticker">
+                                    <div class="ms-carrier" id="prevCarrier">★ Virak Buntham ★</div>
+                                    <div class="ms-meta">
+                                        <span id="prevSo">SO #: -</span>
+                                        <span id="prevDate">DATE: -</span>
+                                    </div>
+                                    <div class="ms-box">
+                                        <div class="ms-box-title">📍 អាសយដ្ឋានដឹកជញ្ជូន / ADDRESS</div>
+                                        <div class="ms-address" id="prevAddress">-</div>
+                                        <div class="ms-note" id="prevNotes" style="display:none;"></div>
+                                    </div>
+                                    <div class="ms-box ms-receiver">
+                                        <div style="min-width:0;">
+                                            <div class="ms-box-title">អ្នកទទួល / RECEIVER</div>
+                                            <div style="font-size:12.5px; font-weight:900; line-height:1.15; word-break:break-word;" id="prevCustomer">-</div>
+                                        </div>
+                                        <div class="ms-phone" id="prevPhone">-</div>
+                                    </div>
+                                    <div class="ms-grid">
+                                        <div class="ms-cell">
+                                            <div class="ms-box-title">ចំនួនកេស / CASE</div>
+                                            <div class="ms-cell-val" id="prevCases">1 / 1</div>
+                                        </div>
+                                        <div class="ms-cell">
+                                            <div class="ms-box-title">តម្លៃ / COST</div>
+                                            <div class="ms-cell-val" id="prevCost">$0.00</div>
+                                        </div>
+                                    </div>
+                                    <div class="ms-box" style="display:flex; justify-content:space-between; align-items:center;">
+                                        <span class="ms-box-title">អ្នកផ្ញើ / SENDER</span>
+                                        <span style="font-family:var(--font-mono); font-size:12px; font-weight:900;">{{ sender_phone }}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Print Buttons -->
+                            <div class="print-actions">
+                                <button type="button" class="btn-print-main" id="btnPrintLabel" onclick="saveAndOpenLabel(true)">
+                                    <span>🖨️</span>
+                                    <span>Save &amp; Print Delivery Label (80×100mm)</span>
+                                </button>
+                                <div class="btn-secondary-row">
+                                    <button type="button" class="btn-sec" onclick="saveAndOpenLabel(false)">
+                                        👁️ Preview / PDF / JPG
+                                    </button>
+                                    <button type="button" class="btn-sec" onclick="saveShippingOnly()">
+                                        💾 Save Info Only
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<!-- Add Carrier Modal -->
+<div class="modal-backdrop" id="addCarrierModal">
+    <div class="modal-box">
+        <div class="modal-head">
+            <span>🚚 Add Delivery Carrier</span>
+            <button type="button" onclick="closeAddCarrierModal()" style="background:none; border:none; color:#94A3B8; font-size:18px; cursor:pointer;">✕</button>
+        </div>
+        <div class="modal-body">
+            <div>
+                <label class="form-label" for="newCarrierName">Carrier Name *</label>
+                <input type="text" id="newCarrierName" class="field-input" placeholder="e.g. Larryta Express / ឡានឈ្នួលកំពត">
+            </div>
+            <div>
+                <label class="form-label" for="newCarrierPhone">Phone (Optional)</label>
+                <input type="text" id="newCarrierPhone" class="field-input" placeholder="012 345 678">
+            </div>
+        </div>
+        <div class="modal-foot">
+            <button type="button" class="btn-sec" onclick="closeAddCarrierModal()">Cancel</button>
+            <button type="button" class="btn-sec" style="background:#2563EB; border-color:#2563EB; color:#FFFFFF;" onclick="submitNewCarrier()">Save Carrier</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toastEl"></div>
+
+<script>
+    const LOCKED_BRANCH_ID = {{ locked_branch_id|tojson }};
+    let deliveryServices = {{ delivery_services|tojson }};
+
+    let state = {
+        q: '',
+        branch: LOCKED_BRANCH_ID ? String(LOCKED_BRANCH_ID) : 'all',
+        status: 'ALL',
+        date: 'All',
+        offset: 0,
+        limit: 60,
+        total: 0,
+        hasMore: false,
+        orders: [],
+        selectedOrderId: null,
+        selectedOrder: null,
+        selectedLines: [],
+        selectedCarrier: deliveryServices.length ? deliveryServices[0].name : 'Virak Buntham',
+        printedOrderIds: new Set()
+    };
+
+    // Load printed markers for today from sessionStorage
+    const PRINTED_KEY = 'inflow_printed_labels_' + new Date().toISOString().slice(0, 10);
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(PRINTED_KEY) || '[]');
+        if (Array.isArray(saved)) {
+            saved.forEach(id => state.printedOrderIds.add(Number(id)));
+        }
+    } catch (e) {}
+
+    function markOrderPrinted(orderId) {
+        state.printedOrderIds.add(Number(orderId));
+        try {
+            sessionStorage.setItem(PRINTED_KEY, JSON.stringify(Array.from(state.printedOrderIds)));
+        } catch (e) {}
+        renderOrdersList();
+        if (state.selectedOrder && Number(state.selectedOrder.id) === Number(orderId)) {
+            document.getElementById('detPrintedBadge').style.display = 'inline-flex';
+        }
+    }
+
+    function escapeHtml(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function fmtMoney(val) {
+        const num = Number(val || 0);
+        return '$' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function fmtQty(val) {
+        const num = Number(val || 0);
+        if (Number.isInteger(num)) return String(num);
+        return String(parseFloat(num.toFixed(3)));
+    }
+
+    let toastTimer = null;
+    function showToast(msg, type = 'success') {
+        const el = document.getElementById('toastEl');
+        el.textContent = msg;
+        el.className = 'toast show ' + type;
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+            el.className = 'toast';
+        }, 2800);
+    }
+
+    // Filter Handlers
+    function setBranchFilter(branchVal, btn) {
+        if (LOCKED_BRANCH_ID) return;
+        state.branch = branchVal;
+        document.querySelectorAll('[data-branch]').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        fetchOrders(true);
+    }
+
+    function setStatusFilter(statusVal, btn) {
+        state.status = statusVal;
+        document.querySelectorAll('[data-status]').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        fetchOrders(true);
+    }
+
+    function setDateFilter(dateVal, btn) {
+        state.date = dateVal;
+        document.querySelectorAll('[data-date]').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        fetchOrders(true);
+    }
+
+    function clearSearch() {
+        const inp = document.getElementById('searchInput');
+        inp.value = '';
+        state.q = '';
+        document.getElementById('searchClearBtn').style.display = 'none';
+        inp.focus();
+        fetchOrders(true);
+    }
+
+    // Fetch Orders List
+    let fetchSeq = 0;
+    async function fetchOrders(reset = true) {
+        const seq = ++fetchSeq;
+        if (reset) {
+            state.offset = 0;
+            state.orders = [];
+            document.getElementById('ordersList').innerHTML =
+                '<div style="text-align:center; color:#64748B; padding: 36px 16px; font-weight:600;">Searching orders...</div>';
+        }
+
+        const params = new URLSearchParams({
+            q: state.q,
+            branch: state.branch,
+            status: state.status,
+            date: state.date,
+            limit: String(state.limit),
+            offset: String(state.offset)
+        });
+
+        try {
+            const res = await fetch('/api/delivery-labels/orders?' + params.toString());
+            const data = await res.json();
+            if (seq !== fetchSeq) return;
+
+            if (!data.success) {
+                throw new Error(data.message || 'Failed to load orders');
+            }
+
+            if (reset) {
+                state.orders = data.orders || [];
+            } else {
+                state.orders = state.orders.concat(data.orders || []);
+            }
+            state.total = data.total || 0;
+            state.hasMore = !!data.has_more;
+            state.offset = state.orders.length;
+
+            document.getElementById('resultMeta').textContent =
+                `Showing ${state.orders.length} of ${state.total} orders`;
+
+            renderOrdersList();
+
+            // Auto-select first order on initial load or exact single search match
+            if (reset && state.orders.length > 0) {
+                const stillPresent = state.orders.find(o => o.id === state.selectedOrderId);
+                if (!stillPresent) {
+                    selectOrder(state.orders[0].id);
+                }
+            }
+        } catch (err) {
+            console.error(err);
+            document.getElementById('ordersList').innerHTML =
+                `<div style="text-align:center; color:#DC2626; padding: 30px 16px; font-weight:700;">Error loading orders: ${escapeHtml(err.message)}</div>`;
+        }
+    }
+
+    function renderOrdersList() {
+        const container = document.getElementById('ordersList');
+        if (!state.orders.length) {
+            container.innerHTML = `
+                <div style="text-align:center; color:#64748B; padding: 48px 18px;">
+                    <div style="font-size:38px; margin-bottom:8px;">🔍</div>
+                    <div style="font-weight:800; color:#334155; font-size:14.5px;">No matching orders found</div>
+                    <div style="font-size:12.5px; margin-top:4px;">Try another customer name, SO number, or phone number.</div>
+                </div>
+            `;
+            return;
+        }
+
+        let html = '';
+        state.orders.forEach(o => {
+            const isActive = Number(o.id) === Number(state.selectedOrderId);
+            const isPaid = String(o.payment_status || '').toUpperCase() === 'PAID';
+            const isPrinted = state.printedOrderIds.has(Number(o.id));
+            const addr = o.customer_address || o.destination_province || '';
+            html += `
+                <div class="order-card ${isActive ? 'active' : ''}" onclick="selectOrder(${o.id})">
+                    <div class="oc-top">
+                        <span class="oc-so">${escapeHtml(o.order_number)}</span>
+                        <div class="oc-badges">
+                            <span class="badge badge-branch">
+                                <span class="branch-dot" style="background:${escapeHtml(o.branch_color || '#0EA5E9')};"></span>
+                                ${escapeHtml(o.branch_code)}
+                            </span>
+                            <span class="badge ${isPaid ? 'badge-paid' : 'badge-open'}">
+                                ${isPaid ? 'PAID' : 'OPEN'}
+                            </span>
+                            ${isPrinted ? '<span class="badge badge-printed">✓ Printed</span>' : ''}
+                        </div>
+                    </div>
+                    <div class="oc-customer">${escapeHtml(o.customer_name)}</div>
+                    ${o.customer_phone ? `<div class="oc-phone">📞 ${escapeHtml(o.customer_phone)}</div>` : ''}
+                    ${addr ? `<div class="oc-address">📍 ${escapeHtml(addr)}</div>` : ''}
+                    <div class="oc-footer">
+                        <span>${escapeHtml(o.order_date_display)} • ${o.item_count} item${o.item_count === 1 ? '' : 's'} • <strong>${fmtMoney(o.total_amount)}</strong></span>
+                        ${o.carrier ? `<span class="oc-carrier-tag">${escapeHtml(o.carrier)} (${o.package_count})</span>` : ''}
+                    </div>
+                </div>
+            `;
+        });
+
+        if (state.hasMore) {
+            html += `<button type="button" class="load-more-btn" onclick="fetchOrders(false)">Load More Orders...</button>`;
+        }
+
+        container.innerHTML = html;
+    }
+
+    // Select & Load Full Order Details
+    let detailSeq = 0;
+    async function selectOrder(orderId) {
+        const seq = ++detailSeq;
+        state.selectedOrderId = Number(orderId);
+        renderOrdersList();
+
+        try {
+            const res = await fetch(`/api/delivery-labels/orders/${orderId}`);
+            const data = await res.json();
+            if (seq !== detailSeq) return;
+
+            if (!data.success) {
+                showToast(data.message || 'Could not load order', 'error');
+                return;
+            }
+
+            state.selectedOrder = data.order;
+            state.selectedLines = data.lines || [];
+            renderOrderDetail();
+        } catch (err) {
+            console.error(err);
+            showToast('Network error loading order', 'error');
+        }
+    }
+
+    function renderCarrierButtons() {
+        const grid = document.getElementById('carrierGrid');
+        let html = '';
+        let foundSelected = false;
+        deliveryServices.forEach(s => {
+            const isSel = s.name === state.selectedCarrier;
+            if (isSel) foundSelected = true;
+            html += `<button type="button" class="carrier-btn ${isSel ? 'selected' : ''}" data-carrier="${escapeHtml(s.name)}" onclick="selectCarrier(this.dataset.carrier)">${escapeHtml(s.name)}</button>`;
+        });
+        if (state.selectedCarrier && !foundSelected) {
+            html += `<button type="button" class="carrier-btn selected" data-carrier="${escapeHtml(state.selectedCarrier)}" onclick="selectCarrier(this.dataset.carrier)">${escapeHtml(state.selectedCarrier)}</button>`;
+        }
+        grid.innerHTML = html;
+    }
+
+    function selectCarrier(name) {
+        state.selectedCarrier = name;
+        renderCarrierButtons();
+        updateLivePreview();
+    }
+
+    function renderOrderDetail() {
+        const o = state.selectedOrder;
+        if (!o) return;
+
+        document.getElementById('emptyState').style.display = 'none';
+        document.getElementById('orderDetailContainer').style.display = 'block';
+
+        const isPaid = String(o.payment_status || '').toUpperCase() === 'PAID';
+        document.getElementById('detOrderNumber').textContent = o.order_number;
+
+        const branchBadge = document.getElementById('detBranchBadge');
+        branchBadge.innerHTML = `<span class="branch-dot" style="background:${escapeHtml(o.branch_color || '#0EA5E9')};"></span> ${escapeHtml(o.branch_name)}`;
+
+        const payBadge = document.getElementById('detPaymentBadge');
+        payBadge.textContent = isPaid ? 'PAID / បានទូទាត់' : 'UNPAID / មិនទាន់ទូទាត់';
+        payBadge.className = 'badge ' + (isPaid ? 'badge-paid' : 'badge-open');
+
+        document.getElementById('detPrintedBadge').style.display =
+            state.printedOrderIds.has(Number(o.id)) ? 'inline-flex' : 'none';
+
+        document.getElementById('detOrderDate').textContent = o.order_date_display;
+        document.getElementById('detItemSummary').textContent = `${state.selectedLines.length} item${state.selectedLines.length === 1 ? '' : 's'}`;
+
+        if (o.created_by) {
+            document.getElementById('detBillerWrap').style.display = 'inline';
+            document.getElementById('detBiller').textContent = o.created_by;
+        } else {
+            document.getElementById('detBillerWrap').style.display = 'none';
+        }
+
+        document.getElementById('detTotalAmount').textContent = fmtMoney(o.total_amount);
+        const balEl = document.getElementById('detBalanceLine');
+        if (isPaid || o.balance_due <= 0.005) {
+            balEl.textContent = 'Paid in Full ($0.00 due)';
+            balEl.style.color = '#059669';
+        } else {
+            balEl.textContent = `Balance Due: ${fmtMoney(o.balance_due)}`;
+            balEl.style.color = '#D97706';
+        }
+
+        document.getElementById('detCustomerName').textContent = o.customer_name || '-';
+        document.getElementById('detCustomerPhone').textContent = o.customer_phone || '-';
+        document.getElementById('detCustomerAddress').textContent = o.customer_address || o.destination_province || 'No address saved';
+
+        if (o.remarks && o.remarks.trim()) {
+            document.getElementById('detRemarksBanner').style.display = 'block';
+            document.getElementById('detRemarksText').textContent = o.remarks;
+        } else {
+            document.getElementById('detRemarksBanner').style.display = 'none';
+        }
+
+        // Render Items Checklist
+        const tbody = document.getElementById('detItemsTbody');
+        if (!state.selectedLines.length) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:#64748B;">No line items in this order.</td></tr>';
+        } else {
+            tbody.innerHTML = state.selectedLines.map((ln, idx) => {
+                const thumb = ln.product_image_url
+                    ? `<img src="${escapeHtml(ln.product_image_url)}" class="item-thumb" alt="" onerror="this.outerHTML='<div class=item-thumb-placeholder>📦</div>'">`
+                    : `<div class="item-thumb-placeholder">📦</div>`;
+                return `
+                    <tr id="itemRow-${idx}">
+                        <td style="text-align:center;">
+                            <input type="checkbox" class="item-check" data-idx="${idx}" onchange="onItemCheckChange(${idx}, this.checked)">
+                        </td>
+                        <td>${thumb}</td>
+                        <td>
+                            <div class="item-name">${escapeHtml(ln.product_name)}</div>
+                            ${ln.product_sku ? `<div class="item-sku">${escapeHtml(ln.product_sku)}</div>` : ''}
+                            ${ln.description && ln.description !== ln.product_name ? `<div style="font-size:11.5px; color:#64748B; margin-top:2px;">${escapeHtml(ln.description)}</div>` : ''}
+                        </td>
+                        <td style="text-align:right;">
+                            <span class="qty-pill">${escapeHtml(fmtQty(ln.display_qty))} ${escapeHtml(ln.uom)}</span>
+                        </td>
+                        <td style="text-align:right; font-family:var(--font-mono); font-weight:700; color:#334155;">
+                            ${fmtMoney(ln.subtotal)}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+        updatePackedProgress();
+
+        // Populate Label Form
+        state.selectedCarrier = o.carrier || (deliveryServices.length ? deliveryServices[0].name : 'Virak Buntham');
+        renderCarrierButtons();
+
+        const cases = Math.max(1, parseInt(o.package_count || 1, 10));
+        document.getElementById('inputCases').value = cases;
+        highlightQuickCase(cases);
+
+        document.getElementById('inputAddress').value = o.customer_address || o.destination_province || '';
+        document.getElementById('inputDeliveryNotes').value = o.delivery_notes || '';
+
+        // Default Product Cost / COD amount
+        let defaultCost = Number(o.cod_amount || 0);
+        if (defaultCost <= 0) {
+            defaultCost = isPaid ? 0 : Number(o.balance_due > 0 ? o.balance_due : o.total_amount || 0);
+        }
+        document.getElementById('inputCodAmount').value = defaultCost.toFixed(2);
+        document.getElementById('btnCodBalance').textContent = `Balance (${fmtMoney(o.balance_due)})`;
+        document.getElementById('btnCodTotal').textContent = `Total (${fmtMoney(o.total_amount)})`;
+
+        updateLivePreview();
+    }
+
+    function onItemCheckChange(idx, checked) {
+        const row = document.getElementById('itemRow-' + idx);
+        if (row) row.classList.toggle('item-checked', checked);
+        updatePackedProgress();
+    }
+
+    function toggleCheckAllItems() {
+        const boxes = Array.from(document.querySelectorAll('.item-check'));
+        if (!boxes.length) return;
+        const allChecked = boxes.every(b => b.checked);
+        boxes.forEach((b, idx) => {
+            b.checked = !allChecked;
+            const row = document.getElementById('itemRow-' + idx);
+            if (row) row.classList.toggle('item-checked', !allChecked);
+        });
+        updatePackedProgress();
+    }
+
+    function updatePackedProgress() {
+        const boxes = Array.from(document.querySelectorAll('.item-check'));
+        const checkedCount = boxes.filter(b => b.checked).length;
+        const badge = document.getElementById('packedProgressBadge');
+        badge.textContent = `${checkedCount} / ${boxes.length} checked`;
+        if (boxes.length > 0 && checkedCount === boxes.length) {
+            badge.style.background = '#059669';
+            badge.style.color = '#FFFFFF';
+        } else {
+            badge.style.background = '#ECFDF5';
+            badge.style.color = '#059669';
+        }
+    }
+
+    function stepCases(delta) {
+        const inp = document.getElementById('inputCases');
+        let v = parseInt(inp.value || '1', 10);
+        if (isNaN(v)) v = 1;
+        v = Math.max(1, Math.min(99, v + delta));
+        inp.value = v;
+        onLabelFormChange();
+    }
+
+    function setCases(val) {
+        document.getElementById('inputCases').value = Math.max(1, Math.min(99, val));
+        onLabelFormChange();
+    }
+
+    function highlightQuickCase(val) {
+        document.querySelectorAll('.quick-case-btn').forEach(btn => {
+            btn.classList.toggle('active', Number(btn.textContent.trim()) === Number(val));
+        });
+    }
+
+    function applyCodPreset(mode) {
+        if (!state.selectedOrder) return;
+        const inp = document.getElementById('inputCodAmount');
+        if (mode === 'balance') {
+            inp.value = Number(state.selectedOrder.balance_due || 0).toFixed(2);
+        } else if (mode === 'total') {
+            inp.value = Number(state.selectedOrder.total_amount || 0).toFixed(2);
+        } else {
+            inp.value = '0.00';
+        }
+        onLabelFormChange();
+    }
+
+    function onLabelFormChange() {
+        let cases = parseInt(document.getElementById('inputCases').value || '1', 10);
+        if (isNaN(cases) || cases < 1) cases = 1;
+        if (cases > 99) cases = 99;
+        highlightQuickCase(cases);
+        updateLivePreview();
+    }
+
+    function updateLivePreview() {
+        const o = state.selectedOrder;
+        if (!o) return;
+
+        let cases = parseInt(document.getElementById('inputCases').value || '1', 10);
+        if (isNaN(cases) || cases < 1) cases = 1;
+
+        const addr = document.getElementById('inputAddress').value.trim();
+        const notes = document.getElementById('inputDeliveryNotes').value.trim();
+        const cost = Math.max(0, parseFloat(document.getElementById('inputCodAmount').value || '0') || 0);
+
+        document.getElementById('caseHintText').textContent =
+            cases === 1 ? 'Prints 1 sticker (1/1)' : `Prints ${cases} stickers (1/${cases} … ${cases}/${cases})`;
+
+        document.getElementById('prevCarrier').textContent = `★ ${state.selectedCarrier} ★`;
+        document.getElementById('prevSo').textContent = `SO #: ${o.order_number}`;
+        document.getElementById('prevDate').textContent = `DATE: ${o.order_date_display}`;
+        document.getElementById('prevAddress').textContent = addr || 'រាជធានីភ្នំពេញ / Phnom Penh';
+
+        const notesEl = document.getElementById('prevNotes');
+        if (notes) {
+            notesEl.style.display = 'block';
+            notesEl.textContent = '🚕 Note/ចំណាំ: ' + notes;
+        } else {
+            notesEl.style.display = 'none';
+        }
+
+        document.getElementById('prevCustomer').textContent = o.customer_name || '-';
+        document.getElementById('prevPhone').textContent = o.customer_phone || '-';
+        document.getElementById('prevCases').textContent = `1 / ${cases}`;
+        document.getElementById('prevCost').textContent = fmtMoney(cost);
+    }
+
+    function getShippingPayload() {
+        let cases = parseInt(document.getElementById('inputCases').value || '1', 10);
+        if (isNaN(cases) || cases < 1) cases = 1;
+        const addr = document.getElementById('inputAddress').value.trim();
+        const notes = document.getElementById('inputDeliveryNotes').value.trim();
+        const cost = Math.max(0, parseFloat(document.getElementById('inputCodAmount').value || '0') || 0);
+        return {
+            carrier: state.selectedCarrier || 'Virak Buntham',
+            destination_province: addr,
+            customer_address: addr,
+            package_count: cases,
+            delivery_notes: notes,
+            cod_amount: cost
+        };
+    }
+
+    async function persistShipping(orderId, payload) {
+        const res = await fetch(`/sales/${orderId}/update-shipping`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            throw new Error(data.message || 'Failed to save shipping info');
+        }
+        // Update local cache so card reflects saved carrier/cases immediately
+        const target = state.orders.find(x => Number(x.id) === Number(orderId));
+        if (target) {
+            target.carrier = payload.carrier;
+            target.package_count = payload.package_count;
+            target.delivery_notes = payload.delivery_notes;
+            target.cod_amount = payload.cod_amount;
+            if (payload.customer_address) target.customer_address = payload.customer_address;
+        }
+        if (state.selectedOrder && Number(state.selectedOrder.id) === Number(orderId)) {
+            state.selectedOrder.carrier = payload.carrier;
+            state.selectedOrder.package_count = payload.package_count;
+            state.selectedOrder.delivery_notes = payload.delivery_notes;
+            state.selectedOrder.cod_amount = payload.cod_amount;
+            if (payload.customer_address) {
+                state.selectedOrder.customer_address = payload.customer_address;
+                document.getElementById('detCustomerAddress').textContent = payload.customer_address;
+            }
+        }
+        renderOrdersList();
+    }
+
+    async function saveShippingOnly() {
+        if (!state.selectedOrder) return;
+        try {
+            await persistShipping(state.selectedOrder.id, getShippingPayload());
+            showToast('Delivery label details saved ✓', 'success');
+        } catch (err) {
+            showToast(err.message || 'Failed to save', 'error');
+        }
+    }
+
+    async function saveAndOpenLabel(autoPrint) {
+        if (!state.selectedOrder) return;
+        const orderId = state.selectedOrder.id;
+        const payload = getShippingPayload();
+        const btn = document.getElementById('btnPrintLabel');
+        btn.disabled = true;
+
+        try {
+            await persistShipping(orderId, payload);
+        } catch (err) {
+            showToast(err.message || 'Could not save shipping details', 'error');
+            btn.disabled = false;
+            return;
+        }
+
+        btn.disabled = false;
+
+        const qs = new URLSearchParams({
+            type: 'label',
+            carrier: payload.carrier,
+            packages: String(payload.package_count),
+            notes: payload.delivery_notes,
+            address: payload.customer_address,
+            cost: payload.cod_amount.toFixed(2)
+        });
+        if (autoPrint) {
+            qs.set('autoprint', '1');
+            markOrderPrinted(orderId);
+        }
+
+        const url = `/sales/${orderId}/print?` + qs.toString();
+        const win = window.open(url, 'inflow_delivery_label_print', 'width=980,height=780,scrollbars=yes,resizable=yes');
+        if (!win) {
+            window.location.href = url;
+        } else {
+            win.focus();
+            showToast(autoPrint ? 'Opening thermal label print dialog...' : 'Opening label preview...', 'success');
+        }
+    }
+
+    // Add Delivery Carrier Modal
+    function openAddCarrierModal() {
+        document.getElementById('addCarrierModal').style.display = 'flex';
+        document.getElementById('newCarrierName').focus();
+    }
+
+    function closeAddCarrierModal() {
+        document.getElementById('addCarrierModal').style.display = 'none';
+        document.getElementById('newCarrierName').value = '';
+        document.getElementById('newCarrierPhone').value = '';
+    }
+
+    async function submitNewCarrier() {
+        const name = document.getElementById('newCarrierName').value.trim();
+        const phone = document.getElementById('newCarrierPhone').value.trim();
+        if (!name) {
+            showToast('Please enter carrier name', 'error');
+            return;
+        }
+        try {
+            const res = await fetch('/api/delivery-services', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, code: '', phone })
+            });
+            const data = await res.json();
+            if (!data.success) {
+                showToast(data.error || 'Failed to add carrier', 'error');
+                return;
+            }
+            deliveryServices.push({ id: data.id, name: name, phone: phone });
+            state.selectedCarrier = name;
+            renderCarrierButtons();
+            updateLivePreview();
+            closeAddCarrierModal();
+            showToast(`Added carrier "${name}" ✓`, 'success');
+        } catch (err) {
+            showToast('Error adding carrier', 'error');
+        }
+    }
+
+    // Search Input Debounce & Keyboard Shortcuts
+    let searchDebounce = null;
+    const searchInputEl = document.getElementById('searchInput');
+    searchInputEl.addEventListener('input', function() {
+        state.q = this.value.trim();
+        document.getElementById('searchClearBtn').style.display = state.q ? 'flex' : 'none';
+        if (searchDebounce) clearTimeout(searchDebounce);
+        searchDebounce = setTimeout(() => fetchOrders(true), 220);
+    });
+
+    searchInputEl.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            clearSearch();
+        } else if (e.key === 'Enter') {
+            if (searchDebounce) clearTimeout(searchDebounce);
+            fetchOrders(true);
+        }
+    });
+
+    // Initial Load
+    fetchOrders(true);
+</script>
+</body>
+</html>

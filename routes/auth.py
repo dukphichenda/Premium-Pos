@@ -285,7 +285,10 @@ def login():
         flash(f"Welcome back, {user['display_name']}! / សូមស្វាគមន៍ការចូលប្រើប្រាស់!", "success")
 
         # Routing based on Role
-        if user['role'] == 'branch_admin' or user['role'] == 'branch_cashier':
+        if user['role'] == 'label_printer':
+            session.pop('active_branch_id', None)
+            target_url = url_for('sales_orders.province_label_station')
+        elif user['role'] == 'branch_admin' or user['role'] == 'branch_cashier':
             user_bid = user['branch_id'] or 1
             session['active_branch_id'] = user_bid
             if next_url and f'/branches/{user_bid}' in next_url:
@@ -448,7 +451,10 @@ def quick_login(role_or_user):
 
     flash(f"Switched session to {user['display_name']} ({user['role']})", "success")
 
-    if user['role'] == 'branch_admin' or user['role'] == 'branch_cashier':
+    if user['role'] == 'label_printer':
+        session.pop('active_branch_id', None)
+        resp = redirect(url_for('sales_orders.province_label_station'))
+    elif user['role'] == 'branch_admin' or user['role'] == 'branch_cashier':
         bid = user['branch_id'] or 1
         session['active_branch_id'] = bid
         resp = redirect(url_for('branches.branch_workspace', id=bid))
@@ -535,15 +541,18 @@ def save_user():
     # Security rule: If current user is Branch Admin, enforce branch isolation
     if current_role != 'main_admin':
         # Cannot assign main_admin role
-        requested_role = 'branch_admin' if requested_role == 'branch_admin' else 'branch_cashier'
+        if requested_role not in ('branch_admin', 'branch_cashier', 'label_printer'):
+            requested_role = 'branch_cashier'
         # Must lock to their own branch
         target_branch_id = user_branch_id
     else:
+        if requested_role not in ('main_admin', 'branch_admin', 'branch_cashier', 'label_printer'):
+            requested_role = 'branch_admin'
         if requested_role == 'main_admin':
             target_branch_id = None
         else:
             try:
-                target_branch_id = int(branch_id_val) if branch_id_val else None
+                target_branch_id = int(branch_id_val) if branch_id_val and str(branch_id_val).strip().isdigit() else None
             except (ValueError, TypeError):
                 target_branch_id = None
 
@@ -574,6 +583,9 @@ def save_user():
     # If role is main_admin, all perms default to True
     if requested_role == 'main_admin':
         perms = {k: True for k in perms}
+    elif requested_role == 'label_printer':
+        perms = {k: False for k in perms}
+        perms['label_printer'] = True
 
     perms_json_str = json.dumps(perms)
 

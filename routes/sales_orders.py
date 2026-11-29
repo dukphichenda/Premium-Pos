@@ -184,11 +184,18 @@ def _check_order_branch_access(order):
     """
     Enforces multi-branch isolation on sales orders:
     - Main store HQ admin (role == 'main_admin') has unrestricted visibility and rights across all orders.
+    - Label Printer (role == 'label_printer') can access all orders if branch_id is unset,
+      or is restricted to their assigned branch if branch_id is set.
     - Branch users (branch_admin, branch_cashier) are strictly locked to orders of their own branch.
     """
     if _is_main_admin():
         return True
+    user_role = session.get('role')
     user_bid = _get_user_branch_id()
+    if user_role == 'label_printer':
+        if not user_bid:
+            return True
+        return order.get('branch_id') == user_bid
     if not user_bid:
         return False
     return order.get('branch_id') == user_bid
@@ -5582,6 +5589,340 @@ def get_order_product_components(id):
     except Exception as e:
         logger.error(f"Error fetching components for product {id}: {e}")
         return jsonify({'success': False, 'error': str(e)}), 500
+
+
+# =========================================================================
+# PROVINCE DELIVERY LABEL STATION (Dedicated Simple UI for Label Printers)
+# =========================================================================
+
+def _ensure_delivery_services():
+    services = query_all("SELECT * FROM delivery_services WHERE is_active = TRUE ORDER BY id ASC")
+    if not services:
+        defaults = [
+            ('Virak Buntham', 'VET', '023 999 999'),
+            ('Capitol', 'CAPITOL', '023 217 627'),
+            ('J&T Express', 'JT', '023 999 555'),
+            ('Taxi (ឡានឈ្នួល)', 'TAXI', ''),
+            ('KEX Express', 'KEX', ''),
+            ('Cambodia Post', 'POST', '023 428 555')
+        ]
+        for name, code, phone in defaults:
+            execute(
+                "INSERT INTO delivery_services (name, code, phone) VALUES (%s, %s, %s) ON CONFLICT (name) DO NOTHING;",
+                (name, code, phone)
+            )
+        services = query_all("SELECT * FROM delivery_services WHERE is_active = TRUE ORDER BY id ASC")
+    return [dict(s) for s in services]
+
+
+@sales_orders_bp.route('/delivery-labels', methods=['GET'])
+def province_label_station():
+    """Dedicated simplified workspace for searching branch orders, checking items, and printing 80x100mm province delivery labels."""
+    user_role = session.get('role', 'branch_admin')
+    user_bid = _get_user_branch_id()
+
+    # Determine if user is locked to a specific branch
+    locked_branch_id = None
+    if user_role in ('branch_admin', 'branch_cashier') and user_bid:
+        locked_branch_id = user_bid
+    elif user_role == 'label_printer' and user_bid:
+        locked_branch_id = user_bid
+
+    if locked_branch_id:
+        branches = query_all(
+            "SELECT id, code, name, color FROM branches WHERE is_active = TRUE AND id = %s ORDER BY id ASC",
+            (locked_branch_id,)
+        )
+    else:
+        branches = query_all(
+            "SELECT id, code, name, color FROM branches WHERE is_active = TRUE ORDER BY id ASC"
+        )
+
+    delivery_services = _ensure_delivery_services()
+    company = query_one("SELECT * FROM companies LIMIT 1") or {'name': 'inFlow Premium'}
+    inv_settings = query_one("SELECT * FROM invoice_settings LIMIT 1") or {}
+
+    raw_sender = (inv_settings.get('phone') if inv_settings else None) or (company.get('phone') if company else None) or ''
+    sender_phone = ''
+    if raw_sender:
+        sender_phone = re.split(r'[/\\;,|]', str(raw_sender))[0].strip()
+    if not sender_phone:
+        sender_phone = '010 264 731'
+
+    return render_template(
+        'sales/province_label_station.html',
+        branches=[dict(b) for b in branches],
+        delivery_services=delivery_services,
+        locked_branch_id=locked_branch_id,
+        is_label_printer=(user_role == 'label_printer'),
+        can_return_erp=(user_role != 'label_printer'),
+        sender_phone=sender_phone,
+        company=company
+    )
+
+
+@sales_orders_bp.route('/api/delivery-labels/orders', methods=['GET'])
+def api_delivery_label_orders():
+    """Search and filter branch/store sales orders by customer name, SO number, or phone number."""
+    user_role = session.get('role', 'branch_admin')
+    user_bid = _get_user_branch_id()
+
+    q = (request.args.get('q') or '').strip()
+    branch_param = (request.args.get('branch') or 'all').strip().lower()
+    status_param = (request.args.get('status') or 'ALL').strip().upper()
+    date_param = (request.args.get('date') or 'All').strip()
+    try:
+        limit = min(150, max(10, int(request.args.get('limit') or 60)))
+    except (ValueError, TypeError):
+        limit = 60
+    try:
+        offset = max(0, int(request.args.get('offset') or 0))
+    except (ValueError, TypeError):
+        offset = 0
+
+    where_clauses = ["COALESCE(UPPER(so.status), '') != 'CANCELLED'"]
+    params = []
+
+    # Enforce branch locking if user is restricted to a single branch
+    locked_branch_id = None
+    if user_role in ('branch_admin', 'branch_cashier') and user_bid:
+        locked_branch_id = user_bid
+    elif user_role == 'label_printer' and user_bid:
+        locked_branch_id = user_bid
+
+    if locked_branch_id:
+        where_clauses.append("so.branch_id = %s")
+        params.append(locked_branch_id)
+    else:
+        if branch_param == 'branches':
+            where_clauses.append("so.branch_id IS NOT NULL")
+        elif branch_param in ('main', 'hq'):
+            where_clauses.append("so.branch_id IS NULL")
+        elif branch_param.isdigit():
+            where_clauses.append("so.branch_id = %s")
+            params.append(int(branch_param))
+        # 'all' => show all stores & branches
+
+    if status_param == 'OPEN':
+        where_clauses.append("COALESCE(UPPER(so.payment_status), 'UNPAID') != 'PAID'")
+    elif status_param == 'PAID':
+        where_clauses.append("COALESCE(UPPER(so.payment_status), '') = 'PAID'")
+
+    if date_param == 'Today':
+        where_clauses.append("so.order_date = CURRENT_DATE")
+    elif date_param == '7d':
+        where_clauses.append("so.order_date >= CURRENT_DATE - INTERVAL '7 days'")
+    elif date_param == '30d':
+        where_clauses.append("so.order_date >= CURRENT_DATE - INTERVAL '30 days'")
+
+    if q:
+        q_like = f"%{q}%"
+        q_digits = re.sub(r'[\s\-().]+', '', q)
+        q_digits_like = f"%{q_digits}%" if q_digits else q_like
+        where_clauses.append("""(
+            so.order_number ILIKE %s
+            OR COALESCE(c.name, '') ILIKE %s
+            OR COALESCE(so.customer_contact, '') ILIKE %s
+            OR COALESCE(so.customer_phone, '') ILIKE %s
+            OR COALESCE(c.phone, '') ILIKE %s
+            OR REPLACE(REPLACE(REPLACE(COALESCE(so.customer_phone, ''), ' ', ''), '-', ''), '.', '') ILIKE %s
+            OR REPLACE(REPLACE(REPLACE(COALESCE(c.phone, ''), ' ', ''), '-', ''), '.', '') ILIKE %s
+            OR COALESCE(so.customer_address, '') ILIKE %s
+            OR COALESCE(so.destination_province, '') ILIKE %s
+        )""")
+        params.extend([
+            q_like, q_like, q_like, q_like, q_like,
+            q_digits_like, q_digits_like,
+            q_like, q_like
+        ])
+
+    where_sql = " AND ".join(where_clauses)
+
+    count_row = query_one(f"""
+        SELECT COUNT(*) as cnt
+        FROM sales_orders so
+        LEFT JOIN customers c ON so.customer_id = c.id
+        WHERE {where_sql}
+    """, tuple(params))
+    total_count = int(count_row['cnt']) if count_row else 0
+
+    rows = query_all(f"""
+        SELECT
+            so.id,
+            so.order_number,
+            so.order_date,
+            so.status,
+            so.payment_status,
+            so.branch_id,
+            COALESCE(b.name, 'Main Store (HQ)') as branch_name,
+            COALESCE(b.code, 'HQ') as branch_code,
+            COALESCE(b.color, '#0EA5E9') as branch_color,
+            COALESCE(c.name, NULLIF(so.customer_contact, ''), 'Walk-in Customer') as customer_name,
+            COALESCE(NULLIF(so.customer_phone, ''), NULLIF(c.phone, ''), '') as customer_phone,
+            COALESCE(NULLIF(so.customer_address, ''), NULLIF(c.shipping_address, ''), NULLIF(c.address1, ''), NULLIF(c.billing_address, ''), '') as customer_address,
+            COALESCE(so.destination_province, '') as destination_province,
+            COALESCE(so.carrier, '') as carrier,
+            COALESCE(so.package_count, 1) as package_count,
+            COALESCE(so.delivery_notes, '') as delivery_notes,
+            COALESCE(so.cod_amount, 0) as cod_amount,
+            COALESCE(so.total_amount, 0) as total_amount,
+            COALESCE(so.paid_amount, 0) as paid_amount,
+            COALESCE(so.balance_due, 0) as balance_due,
+            COALESCE(so.remarks, '') as remarks,
+            COALESCE(so.created_by, '') as created_by,
+            (SELECT COUNT(*) FROM sales_order_lines sol WHERE sol.sales_order_id = so.id) as item_count,
+            (SELECT COALESCE(SUM(COALESCE(sol.quantity_display, sol.quantity, 0)), 0) FROM sales_order_lines sol WHERE sol.sales_order_id = so.id) as total_qty
+        FROM sales_orders so
+        LEFT JOIN customers c ON so.customer_id = c.id
+        LEFT JOIN branches b ON so.branch_id = b.id
+        WHERE {where_sql}
+        ORDER BY so.order_date DESC, so.id DESC
+        LIMIT %s OFFSET %s
+    """, tuple(params + [limit, offset]))
+
+    orders_out = []
+    for r in rows:
+        od = r.get('order_date')
+        od_str = od.strftime('%Y-%m-%d') if hasattr(od, 'strftime') else str(od or '')
+        od_disp = od.strftime('%d-%b-%y') if hasattr(od, 'strftime') else od_str
+        orders_out.append({
+            'id': r['id'],
+            'order_number': r.get('order_number') or '',
+            'order_date': od_str,
+            'order_date_display': od_disp,
+            'status': r.get('status') or 'OPEN',
+            'payment_status': r.get('payment_status') or 'UNPAID',
+            'branch_id': r.get('branch_id'),
+            'branch_name': r.get('branch_name') or 'Main Store (HQ)',
+            'branch_code': r.get('branch_code') or 'HQ',
+            'branch_color': r.get('branch_color') or '#0EA5E9',
+            'customer_name': r.get('customer_name') or 'Walk-in Customer',
+            'customer_phone': r.get('customer_phone') or '',
+            'customer_address': r.get('customer_address') or '',
+            'destination_province': r.get('destination_province') or '',
+            'carrier': r.get('carrier') or '',
+            'package_count': max(1, int(r.get('package_count') or 1)),
+            'delivery_notes': r.get('delivery_notes') or '',
+            'cod_amount': float(r.get('cod_amount') or 0.0),
+            'total_amount': float(r.get('total_amount') or 0.0),
+            'paid_amount': float(r.get('paid_amount') or 0.0),
+            'balance_due': float(r.get('balance_due') or 0.0),
+            'remarks': r.get('remarks') or '',
+            'created_by': r.get('created_by') or '',
+            'item_count': int(r.get('item_count') or 0),
+            'total_qty': float(r.get('total_qty') or 0.0)
+        })
+
+    return jsonify({
+        'success': True,
+        'orders': orders_out,
+        'total': total_count,
+        'has_more': (offset + len(orders_out)) < total_count
+    })
+
+
+@sales_orders_bp.route('/api/delivery-labels/orders/<int:id>', methods=['GET'])
+def api_delivery_label_order_detail(id):
+    """Read-only order & line-item inspection endpoint for Province Delivery Label Station."""
+    order = query_one("""
+        SELECT
+            so.*,
+            COALESCE(b.name, 'Main Store (HQ)') as branch_name,
+            COALESCE(b.code, 'HQ') as branch_code,
+            COALESCE(b.color, '#0EA5E9') as branch_color,
+            COALESCE(c.name, NULLIF(so.customer_contact, ''), 'Walk-in Customer') as customer_name,
+            COALESCE(NULLIF(so.customer_contact, ''), NULLIF(c.contact_name, ''), '') as contact_person,
+            COALESCE(NULLIF(so.customer_phone, ''), NULLIF(c.phone, ''), '') as customer_phone,
+            COALESCE(NULLIF(so.customer_address, ''), NULLIF(c.shipping_address, ''), NULLIF(c.address1, ''), NULLIF(c.billing_address, ''), NULLIF(c.address2, ''), '') as customer_address,
+            COALESCE(l.name, '') as location_name
+        FROM sales_orders so
+        LEFT JOIN customers c ON so.customer_id = c.id
+        LEFT JOIN branches b ON so.branch_id = b.id
+        LEFT JOIN locations l ON so.location_id = l.id
+        WHERE so.id = %s
+    """, (id,))
+
+    if not order:
+        return jsonify({'success': False, 'message': 'Order not found'}), 404
+
+    if not _check_order_branch_access(order):
+        return jsonify({'success': False, 'message': 'Access denied for this branch order'}), 403
+
+    lines = query_all("""
+        SELECT
+            sol.id,
+            sol.line_num,
+            sol.product_id,
+            COALESCE(p.name, NULLIF(sol.description, ''), 'Item') as product_name,
+            COALESCE(p.sku, '') as product_sku,
+            COALESCE(p.image_url, '') as product_image_url,
+            COALESCE(sol.description, '') as description,
+            COALESCE(sol.quantity_display, sol.quantity, 1) as display_qty,
+            COALESCE(sol.uom, p.uom, 'pcs.') as uom,
+            COALESCE(sol.quantity, 1) as base_qty,
+            COALESCE(sol.unit_price, 0) as unit_price,
+            COALESCE(sol.subtotal, 0) as subtotal
+        FROM sales_order_lines sol
+        LEFT JOIN products p ON sol.product_id = p.id
+        WHERE sol.sales_order_id = %s
+        ORDER BY sol.line_num ASC, sol.id ASC
+    """, (id,))
+
+    od = order.get('order_date')
+    od_str = od.strftime('%Y-%m-%d') if hasattr(od, 'strftime') else str(od or '')
+    od_disp = od.strftime('%d-%b-%Y') if hasattr(od, 'strftime') else od_str
+
+    order_payload = {
+        'id': order['id'],
+        'order_number': order.get('order_number') or '',
+        'order_date': od_str,
+        'order_date_display': od_disp,
+        'status': order.get('status') or 'OPEN',
+        'payment_status': order.get('payment_status') or 'UNPAID',
+        'branch_id': order.get('branch_id'),
+        'branch_name': order.get('branch_name') or 'Main Store (HQ)',
+        'branch_code': order.get('branch_code') or 'HQ',
+        'branch_color': order.get('branch_color') or '#0EA5E9',
+        'location_name': order.get('location_name') or '',
+        'customer_name': order.get('customer_name') or 'Walk-in Customer',
+        'contact_person': order.get('contact_person') or '',
+        'customer_phone': order.get('customer_phone') or '',
+        'customer_address': order.get('customer_address') or '',
+        'destination_province': order.get('destination_province') or '',
+        'carrier': order.get('carrier') or '',
+        'package_count': max(1, int(order.get('package_count') or 1)),
+        'delivery_notes': order.get('delivery_notes') or '',
+        'cod_amount': float(order.get('cod_amount') or 0.0),
+        'total_amount': float(order.get('total_amount') or 0.0),
+        'paid_amount': float(order.get('paid_amount') or 0.0),
+        'balance_due': float(order.get('balance_due') or 0.0),
+        'remarks': order.get('remarks') or '',
+        'created_by': order.get('created_by') or ''
+    }
+
+    lines_payload = []
+    for ln in lines:
+        lines_payload.append({
+            'id': ln['id'],
+            'line_num': ln.get('line_num') or 0,
+            'product_id': ln.get('product_id'),
+            'product_name': ln.get('product_name') or 'Item',
+            'product_sku': ln.get('product_sku') or '',
+            'product_image_url': ln.get('product_image_url') or '',
+            'description': ln.get('description') or '',
+            'display_qty': float(ln.get('display_qty') or 0.0),
+            'uom': ln.get('uom') or 'pcs.',
+            'base_qty': float(ln.get('base_qty') or 0.0),
+            'unit_price': float(ln.get('unit_price') or 0.0),
+            'subtotal': float(ln.get('subtotal') or 0.0)
+        })
+
+    return jsonify({
+        'success': True,
+        'order': order_payload,
+        'lines': lines_payload
+    })
+
 
 
 
