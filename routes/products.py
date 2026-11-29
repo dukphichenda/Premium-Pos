@@ -594,7 +594,9 @@ def _get_product_detail_bundle(product_id, is_partial=False):
                pb.quantity, 
                COALESCE(p.standard_cost, pb.cost, 0) as cost,
                ROUND(pb.quantity * COALESCE(p.standard_cost, pb.cost, 0), 4) as subtotal_cost,
-               COALESCE((SELECT SUM(quantity) FROM inventory WHERE product_id = pb.component_product_id), 0) as component_stock
+               COALESCE((SELECT SUM(quantity) FROM inventory WHERE product_id = pb.component_product_id), 0) as component_stock,
+               COALESCE((SELECT SUM(COALESCE(reserved_quantity, 0)) FROM inventory WHERE product_id = pb.component_product_id), 0) as component_reserved,
+               COALESCE((SELECT SUM(quantity) - SUM(COALESCE(reserved_quantity, 0)) FROM inventory WHERE product_id = pb.component_product_id), 0) as component_available
         FROM product_boms pb
         LEFT JOIN products p ON pb.component_product_id = p.id
         WHERE pb.product_id = %s
@@ -615,7 +617,10 @@ def _get_product_detail_bundle(product_id, is_partial=False):
             total_bom_cost += b_sub
 
             c_stock = float(b.get('component_stock') or 0.0)
-            possible = int(c_stock // b_qty) if b_qty > 0 else 0
+            c_reserved = float(b.get('component_reserved') or 0.0)
+            c_avail = max(0.0, float(b.get('component_available') if b.get('component_available') is not None else (c_stock - c_reserved)))
+            b['component_available'] = c_avail
+            possible = int(c_avail // b_qty) if b_qty > 0 else 0
             b['max_kits_possible'] = max(0, possible)
             if possible < available_bundle_qty:
                 available_bundle_qty = max(0, possible)
@@ -3366,7 +3371,8 @@ def get_product_boms(id):
 
         c_stock = float(b.get('component_stock') or 0.0)
         c_reserved = float(b.get('component_reserved') or 0.0)
-        c_avail = max(0.0, float(b.get('component_available') or (c_stock - c_reserved)))
+        c_avail = max(0.0, float(b.get('component_available') if b.get('component_available') is not None else (c_stock - c_reserved)))
+        b['component_available'] = c_avail
         possible = int(c_avail // b_qty) if b_qty > 0 else 0
         b['max_kits_possible'] = max(0, possible)
         if possible < available_bundle_qty:

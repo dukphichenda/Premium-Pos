@@ -272,6 +272,15 @@ def _get_po_drawer_data(date_filter='All', status_filter='All', vendor_search=''
         ORDER BY p.name ASC;
     """
     all_products = query_all(products_sql)
+    kit_map = _get_kit_stock_summary_map()
+    for p in (all_products or []):
+        kinfo = kit_map.get(int(p['id']))
+        if kinfo:
+            p['on_hand'] = kinfo['on_hand']
+            p['avail_qty'] = kinfo['avail']
+            p['is_kit'] = True
+        else:
+            p['is_kit'] = False
 
     return {
         'sidebar_orders': sidebar_orders,
@@ -279,6 +288,65 @@ def _get_po_drawer_data(date_filter='All', status_filter='All', vendor_search=''
         'all_locations': all_locations,
         'all_products': all_products
     }
+
+def _get_kit_stock_summary_map(product_ids=None):
+    """
+    Read-only buildable kit stock map for combined products (product_boms):
+      on_hand = max(0, min(floor(comp_on_hand / ratio)))
+      avail   = max(0, min(floor(max(0, comp_on_hand - comp_reserved) / ratio)))
+    """
+    where_sql = ""
+    params = None
+    if product_ids:
+        clean_ids = [int(pid) for pid in product_ids if pid]
+        if not clean_ids:
+            return {}
+        where_sql = "WHERE pb.product_id = ANY(%s)"
+        params = (clean_ids,)
+
+    rows = query_all(f"""
+        SELECT
+            pb.product_id,
+            COALESCE(pb.quantity, 1.0) as ratio,
+            COALESCE(inv.qty, 0) as comp_on_hand,
+            COALESCE(inv.reserved_qty, 0) as comp_reserved
+        FROM product_boms pb
+        LEFT JOIN (
+            SELECT product_id, SUM(quantity) as qty, SUM(COALESCE(reserved_quantity, 0)) as reserved_qty
+            FROM inventory
+            GROUP BY product_id
+        ) inv ON pb.component_product_id = inv.product_id
+        {where_sql}
+    """, params)
+
+    grouped = {}
+    for r in (rows or []):
+        grouped.setdefault(int(r['product_id']), []).append(r)
+
+    result = {}
+    for pid, comps in grouped.items():
+        min_on_hand = 999999999
+        min_avail = 999999999
+        for c in comps:
+            ratio = float(c.get('ratio') or 1.0)
+            if ratio <= 0:
+                continue
+            oh = float(c.get('comp_on_hand') or 0.0)
+            res = float(c.get('comp_reserved') or 0.0)
+            av = max(0.0, oh - res)
+            b_oh = max(0, int(oh // ratio))
+            b_av = max(0, int(av // ratio))
+            if b_oh < min_on_hand:
+                min_on_hand = b_oh
+            if b_av < min_avail:
+                min_avail = b_av
+        result[pid] = {
+            'on_hand': float(min_on_hand if min_on_hand != 999999999 else 0),
+            'avail': float(min_avail if min_avail != 999999999 else 0),
+            'is_kit': True,
+        }
+    return result
+
 
 @purchase_orders_bp.route('/api/vendors/<int:id>/summary')
 def api_vendor_summary(id):
@@ -414,6 +482,16 @@ def api_purchase_data(id):
         ORDER BY pol.line_num ASC
     """, (id,))
 
+    kit_map = _get_kit_stock_summary_map([l['product_id'] for l in (lines or []) if l.get('product_id')])
+    for l in (lines or []):
+        kinfo = kit_map.get(int(l['product_id'])) if l.get('product_id') else None
+        if kinfo:
+            l['stock_on_hand'] = kinfo['on_hand']
+            l['stock_avail'] = kinfo['avail']
+            l['is_kit'] = True
+        else:
+            l['is_kit'] = False
+
     total_qty_ordered = sum(float(l['quantity'] or 0) for l in lines)
     total_qty_received = sum(float(l['received_qty'] or 0) for l in lines)
     receiving_percent = int((total_qty_received / total_qty_ordered * 100) if total_qty_ordered > 0 else 0)
@@ -506,7 +584,8 @@ def api_purchase_data(id):
             'cost_price': float(l['cost_price'] or 0.0),
             'stock_on_hand': float(l.get('stock_on_hand') or 0.0),
             'stock_reserved': float(l.get('stock_reserved') or 0.0),
-            'stock_avail': float(l.get('stock_avail') or 0.0)
+            'stock_avail': float(l.get('stock_avail') or 0.0),
+            'is_kit': bool(l.get('is_kit'))
         } for l in lines],
         'total_qty_ordered': total_qty_ordered,
         'total_qty_received': total_qty_received,
@@ -584,6 +663,9 @@ def create_purchase():
             purch_r = float(prefill_prod.get('purchasing_uom_ratio_std') or prefill_prod.get('master_pack_qty') or 1.0)
             sales_u = prefill_prod.get('sales_uom') or base_u
             sales_r = float(prefill_prod.get('sales_uom_ratio_std') or 1.0)
+            kinfo = _get_kit_stock_summary_map([prefill_prod['id']]).get(int(prefill_prod['id']))
+            pf_on_hand = kinfo['on_hand'] if kinfo else float(prefill_prod['on_hand'])
+            pf_avail = kinfo['avail'] if kinfo else (float(prefill_prod['on_hand']) - float(prefill_prod.get('reserved_qty') or 0.0))
             lines.append({
                 'id': 0,
                 'line_num': 1,
@@ -605,11 +687,12 @@ def create_purchase():
                 'discount_percent': 0.0,
                 'subtotal': float(prefill_prod['purchase_cost']),
                 'received_qty': 0.0,
-                'on_hand_stock': float(prefill_prod['on_hand']),
-                'stock_on_hand': float(prefill_prod['on_hand']),
+                'on_hand_stock': pf_on_hand,
+                'stock_on_hand': pf_on_hand,
                 'stock_reserved': float(prefill_prod.get('reserved_qty') or 0.0),
-                'stock_avail': float(prefill_prod['on_hand']) - float(prefill_prod.get('reserved_qty') or 0.0),
-                'stock_on_order': 0.0
+                'stock_avail': pf_avail,
+                'stock_on_order': 0.0,
+                'is_kit': bool(kinfo)
             })
             draft_order['subtotal'] = float(prefill_prod['purchase_cost'])
             draft_order['total_amount'] = float(prefill_prod['purchase_cost'])
@@ -853,6 +936,17 @@ def detail_purchase(id):
         WHERE pol.purchase_order_id = %s
         ORDER BY pol.line_num ASC
     """, (id,))
+
+    kit_map = _get_kit_stock_summary_map([l['product_id'] for l in (lines or []) if l.get('product_id')])
+    for l in (lines or []):
+        kinfo = kit_map.get(int(l['product_id'])) if l.get('product_id') else None
+        if kinfo:
+            l['on_hand_stock'] = kinfo['on_hand']
+            l['stock_on_hand'] = kinfo['on_hand']
+            l['stock_avail'] = kinfo['avail']
+            l['is_kit'] = True
+        else:
+            l['is_kit'] = False
 
     payments = query_all("""
         SELECT * FROM order_payments 

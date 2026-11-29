@@ -2434,7 +2434,7 @@ input:checked + .po-toggle-slider:before {
                                 <input type="hidden" name="lines[{{ loop.index0 }}][vendor_product_code]" value="{{ l.vendor_product_code or '' }}" class="line-vpc">
                                 {% set _st_oh = (l.stock_on_hand or 0)|float %}
                                 {% set _st_av = (l.stock_avail if l.stock_avail is defined else _st_oh)|float %}
-                                {% set _st_uom = l.product_uom or l.base_uom or 'pcs.' %}
+                                {% set _st_uom = 'kits' if l.is_kit else (l.product_uom or l.base_uom or 'pcs.') %}
                                 <div class="po-stock-view-cell" style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 11.5px; line-height: 1.25; white-space: nowrap;">
                                     <div>
                                         <span style="color: #64748B;">In Hand:</span>
@@ -2608,6 +2608,7 @@ input:checked + .po-toggle-slider:before {
                  data-sales-ratio="{{ p.sales_ratio or p.sales_uom_ratio_std or 1.0 }}"
                  data-on-hand="{{ p.on_hand or 0 }}"
                  data-avail="{{ p.avail_qty if p.avail_qty is defined else (p.on_hand or 0) }}"
+                 data-is-kit="{{ '1' if p.is_kit else '0' }}"
                  data-image="{{ p.image_url or '' }}"
                  onclick="addPoProductFromPicker(this)">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -2620,7 +2621,7 @@ input:checked + .po-toggle-slider:before {
                     </div>
                     <div style="text-align: right;">
                         <div style="font-weight: 700; color: #0F172A;">{{ (p.cost_price or 0) | currency }} <span style="font-size: 11px; font-weight: normal; color: #64748B;">/ {{ p.uom or 'pcs.' }}</span></div>
-                        <div style="font-size: 11px; color: #64748B;">Stock: {{ p.on_hand or 0 }} {{ p.uom or 'pcs.' }}</div>
+                        <div style="font-size: 11px; color: #64748B;">In Hand: {{ p.on_hand or 0 }} · Avail: {{ p.avail_qty if p.avail_qty is defined else (p.on_hand or 0) }} {{ 'kits' if p.is_kit else (p.uom or 'pcs.') }}</div>
                     </div>
                 </div>
             </div>
@@ -3596,7 +3597,7 @@ function renderPoLinesTable(lines) {
             </td>
             <td style="text-align: right; vertical-align: middle;">
                 <input type="hidden" name="lines[${index}][vendor_product_code]" value="${l.vendor_product_code || ''}" class="line-vpc">
-                ${buildPoStockCellHtml(l.product_id, l.stock_on_hand, l.stock_avail, baseUom)}
+                ${buildPoStockCellHtml(l.product_id, l.stock_on_hand, l.stock_avail, l.is_kit ? 'kits' : baseUom)}
             </td>
             <td style="text-align: right;">
                 <div class="po-qty-cell-wrap">
@@ -3731,6 +3732,7 @@ function addPoProductFromPicker(el) {
     const img = el.dataset.image || '';
     const onHand = parseFloat(el.dataset.onHand);
     const avail = parseFloat(el.dataset.avail);
+    const isKit = el.dataset.isKit === '1';
 
     // Default to purchasing UOM (e.g. Case) if set, otherwise base UOM
     const defaultUom = purchUom || baseUom;
@@ -3753,7 +3755,8 @@ function addPoProductFromPicker(el) {
         salesUom: salesUom,
         salesRatio: salesRatio,
         stockOnHand: isNaN(onHand) ? undefined : onHand,
-        stockAvail: isNaN(avail) ? undefined : avail
+        stockAvail: isNaN(avail) ? undefined : avail,
+        isKit: isKit
     });
 
     closePoProductPickerModal();
@@ -3769,21 +3772,22 @@ function formatPoStockNum(val) {
 }
 
 function getPoProductStockFallback(productId) {
-    if (!productId) return { onHand: 0, avail: 0, uom: 'pcs.' };
+    if (!productId) return { onHand: 0, avail: 0, uom: 'pcs.', isKit: false };
     const el = document.querySelector(`#poProductPickerList .po-prod-picker-item[data-id="${productId}"]`);
     if (el) {
         const oh = parseFloat(el.dataset.onHand) || 0;
         const av = el.dataset.avail !== undefined ? (parseFloat(el.dataset.avail) || 0) : oh;
-        return { onHand: oh, avail: av, uom: el.dataset.baseUom || 'pcs.' };
+        const isKit = el.dataset.isKit === '1';
+        return { onHand: oh, avail: av, uom: isKit ? 'kits' : (el.dataset.baseUom || 'pcs.'), isKit };
     }
-    return { onHand: 0, avail: 0, uom: 'pcs.' };
+    return { onHand: 0, avail: 0, uom: 'pcs.', isKit: false };
 }
 
 function buildPoStockCellHtml(productId, onHandVal, availVal, uomLabel) {
     const fb = getPoProductStockFallback(productId);
     const oh = (onHandVal !== undefined && onHandVal !== null && !isNaN(Number(onHandVal))) ? Number(onHandVal) : fb.onHand;
     const av = (availVal !== undefined && availVal !== null && !isNaN(Number(availVal))) ? Number(availVal) : fb.avail;
-    const uom = uomLabel || fb.uom || 'pcs.';
+    const uom = fb.isKit ? 'kits' : (uomLabel || fb.uom || 'pcs.');
     const ohColor = oh < 0 ? '#DC2626' : '#0F172A';
     const avColor = av > 0 ? '#059669' : '#DC2626';
     return `
@@ -3871,7 +3875,7 @@ function appendPoLineRow(params) {
         </td>
         <td style="text-align: right; vertical-align: middle;">
             <input type="hidden" name="lines[${index}][vendor_product_code]" value="${params.vpc || ''}" class="line-vpc">
-            ${buildPoStockCellHtml(params.productId, params.stockOnHand, params.stockAvail, baseUom)}
+            ${buildPoStockCellHtml(params.productId, params.stockOnHand, params.stockAvail, params.isKit ? 'kits' : baseUom)}
         </td>
         <td style="text-align: right;">
             <div class="po-qty-cell-wrap">

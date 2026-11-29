@@ -8623,7 +8623,8 @@ async function reloadProductBoms(productId) {
             const bneckDisp = document.getElementById('bomBottleneckDisplay');
             if (bneckDisp) {
                 if (bottleneck) {
-                    bneckDisp.innerHTML = `Limited by: <strong>${bottleneck.component_name}</strong> (${Number(bottleneck.component_stock).toLocaleString()} on hand / ${bottleneck.quantity} req)`;
+                    const bAvail = (bottleneck.component_available !== undefined && bottleneck.component_available !== null) ? bottleneck.component_available : bottleneck.component_stock;
+                    bneckDisp.innerHTML = `Limited by: <strong>${bottleneck.component_name}</strong> (${Number(bAvail).toLocaleString()} avail / ${bottleneck.quantity} req)`;
                 } else if (boms.length > 0) {
                     bneckDisp.innerText = 'All components in stock';
                 } else {

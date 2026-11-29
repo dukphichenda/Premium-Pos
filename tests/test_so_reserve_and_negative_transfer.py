@@ -414,6 +414,25 @@ class SalesOrderReservationAndTransferTest(unittest.TestCase):
         parsed = json.loads(html_mod.unescape(m.group(1)))
         self.assertEqual(parsed, {'301': 400.0, '492': 400.0, '577': 400.0})
 
+    def test_po_kit_stock_summary_matches_100_buildable_kits(self):
+        """Verifies PO kit stock helper computes 500 on-hand / 100 available kits for N3500G-CN."""
+        if 'services.po_exporter' not in sys.modules:
+            try:
+                import openpyxl  # noqa: F401
+            except ImportError:
+                stub = types.ModuleType('services.po_exporter')
+                stub.generate_po_excel = lambda *a, **kw: b''
+                stub.process_po_lines_for_export = lambda *a, **kw: []
+                sys.modules['services.po_exporter'] = stub
+        from routes.purchase_orders import _get_kit_stock_summary_map
+        fake_rows = [
+            {'product_id': 301, 'ratio': 1.0, 'comp_on_hand': 900.0, 'comp_reserved': 700.0},
+            {'product_id': 301, 'ratio': 1.0, 'comp_on_hand': 500.0, 'comp_reserved': 400.0},
+        ]
+        with patch('routes.purchase_orders.query_all', return_value=fake_rows):
+            res = _get_kit_stock_summary_map([301])
+        self.assertEqual(res[301], {'on_hand': 500.0, 'avail': 100.0, 'is_kit': True})
+
 
 if __name__ == '__main__':
     unittest.main()
