@@ -4402,6 +4402,10 @@ def print_invoice(id):
         if override_address is not None and override_address.strip():
             order['customer_address'] = override_address.strip()
 
+        override_phone = request.args.get('phone') or request.args.get('receiver_phone')
+        if override_phone is not None and override_phone.strip():
+            order['customer_phone'] = override_phone.strip()
+
         raw_cost = request.args.get('cost') or request.args.get('cod')
         if raw_cost is not None:
             try:
@@ -4753,30 +4757,29 @@ def update_sales_shipping(id):
     delivery_notes = (data.get('delivery_notes') or '').strip()
     cod_amount = max(0.0, float(data.get('cod_amount') or 0.0))
     customer_address = (data.get('customer_address') or '').strip()
+    customer_phone = (data.get('customer_phone') or '').strip()
 
+    set_clauses = [
+        "carrier = %s",
+        "destination_province = %s",
+        "package_count = %s",
+        "delivery_notes = %s",
+        "cod_amount = %s"
+    ]
+    sql_params = [carrier, province, package_count, delivery_notes, cod_amount]
     if customer_address:
-        execute("""
-            UPDATE sales_orders
-            SET carrier = %s,
-                destination_province = %s,
-                package_count = %s,
-                delivery_notes = %s,
-                cod_amount = %s,
-                customer_address = %s,
-                updated_at = CURRENT_TIMESTAMP
-            WHERE id = %s
-        """, (carrier, province, package_count, delivery_notes, cod_amount, customer_address, id))
-    else:
-        execute("""
-            UPDATE sales_orders
-            SET carrier = %s,
-                destination_province = %s,
-                package_count = %s,
-                delivery_notes = %s,
-                cod_amount = %s,
-                updated_at = CURRENT_TIMESTAMP
-            WHERE id = %s
-        """, (carrier, province, package_count, delivery_notes, cod_amount, id))
+        set_clauses.append("customer_address = %s")
+        sql_params.append(customer_address)
+    if customer_phone:
+        set_clauses.append("customer_phone = %s")
+        sql_params.append(customer_phone)
+    set_clauses.append("updated_at = CURRENT_TIMESTAMP")
+    sql_params.append(id)
+
+    execute(
+        f"UPDATE sales_orders SET {', '.join(set_clauses)} WHERE id = %s",
+        tuple(sql_params)
+    )
 
     return jsonify({
         'success': True,

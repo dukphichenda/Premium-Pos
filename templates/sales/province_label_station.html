@@ -1573,13 +1573,21 @@
                     <input type="text" id="inputDeliveryNotes" class="field-input" placeholder="e.g. ឡានឈ្នួល 012 345 678 / ទំនិញងាយបែក..." oninput="onLabelFormChange()">
                 </div>
 
-                <!-- Sender Phone (Editable, default 010 26 47 31) -->
-                <div class="form-block">
-                    <div class="form-label-row">
-                        <label class="form-label" for="inputSenderPhone">📞 Sender Phone / លេខទូរស័ព្ទអ្នកផ្ញើ</label>
-                        <button type="button" class="add-carrier-link" onclick="resetSenderPhone()">Default (010 26 47 31)</button>
+                <!-- Receiver & Sender Phones (Compact 2-Column Row) -->
+                <div class="form-block" style="display:grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <div>
+                        <div class="form-label-row">
+                            <label class="form-label" for="inputReceiverPhone">📞 Receiver / អ្នកទទួល</label>
+                        </div>
+                        <input type="text" id="inputReceiverPhone" class="field-input" placeholder="012 345 678" style="font-family: var(--font-mono); font-weight: 800;" oninput="onLabelFormChange()">
                     </div>
-                    <input type="text" id="inputSenderPhone" class="field-input" value="{{ sender_phone or '010 26 47 31' }}" placeholder="010 26 47 31" style="font-family: var(--font-mono); font-weight: 800;" oninput="onLabelFormChange()">
+                    <div>
+                        <div class="form-label-row">
+                            <label class="form-label" for="inputSenderPhone">📞 Sender / អ្នកផ្ញើ</label>
+                            <button type="button" class="add-carrier-link" onclick="resetSenderPhone()" title="Reset to 010 26 47 31">Reset</button>
+                        </div>
+                        <input type="text" id="inputSenderPhone" class="field-input" value="{{ sender_phone or '010 26 47 31' }}" placeholder="010 26 47 31" style="font-family: var(--font-mono); font-weight: 800;" oninput="onLabelFormChange()">
+                    </div>
                 </div>
 
                 <!-- Live Thermal Label Preview -->
@@ -1990,6 +1998,8 @@
 
         document.getElementById('inputAddress').value = o.customer_address || o.destination_province || '';
         document.getElementById('inputDeliveryNotes').value = o.delivery_notes || '';
+        const recPhoneEl = document.getElementById('inputReceiverPhone');
+        if (recPhoneEl) recPhoneEl.value = o.customer_phone || '';
 
         const savedCost = Number(o.cod_amount || 0);
         const initialCost = savedCost > 0 ? savedCost : DEFAULT_PRODUCT_COST;
@@ -2110,8 +2120,11 @@
             notesEl.style.display = 'none';
         }
 
+        const recEl = document.getElementById('inputReceiverPhone');
+        const receiverPhone = (recEl ? recEl.value.trim() : '') || o.customer_phone || '-';
+
         document.getElementById('prevCustomer').textContent = o.customer_name || '-';
-        document.getElementById('prevPhone').textContent = o.customer_phone || '-';
+        document.getElementById('prevPhone').textContent = receiverPhone;
         document.getElementById('prevCases').textContent = `1 / ${cases}`;
         document.getElementById('prevCost').textContent = fmtMoney(cost);
         const prevSender = document.getElementById('prevSenderPhone');
@@ -2124,10 +2137,13 @@
         const addr = document.getElementById('inputAddress').value.trim();
         const notes = document.getElementById('inputDeliveryNotes').value.trim();
         const cost = Math.max(0, parseFloat(document.getElementById('inputCodAmount').value || '0') || 0);
+        const recEl = document.getElementById('inputReceiverPhone');
+        const receiverPhone = recEl ? recEl.value.trim() : '';
         return {
             carrier: state.selectedCarrier || 'Virak Buntham',
             destination_province: addr,
             customer_address: addr,
+            customer_phone: receiverPhone,
             package_count: cases,
             delivery_notes: notes,
             cod_amount: cost
@@ -2151,6 +2167,7 @@
             target.delivery_notes = payload.delivery_notes;
             target.cod_amount = payload.cod_amount;
             if (payload.customer_address) target.customer_address = payload.customer_address;
+            if (payload.customer_phone) target.customer_phone = payload.customer_phone;
         }
         if (state.selectedOrder && Number(state.selectedOrder.id) === Number(orderId)) {
             state.selectedOrder.carrier = payload.carrier;
@@ -2160,6 +2177,10 @@
             if (payload.customer_address) {
                 state.selectedOrder.customer_address = payload.customer_address;
                 document.getElementById('detCustomerAddress').textContent = payload.customer_address;
+            }
+            if (payload.customer_phone) {
+                state.selectedOrder.customer_phone = payload.customer_phone;
+                document.getElementById('detCustomerPhone').textContent = payload.customer_phone;
             }
         }
         renderOrdersList();
@@ -2200,6 +2221,7 @@
             packages: String(payload.package_count),
             notes: payload.delivery_notes,
             address: payload.customer_address,
+            phone: payload.customer_phone || (state.selectedOrder.customer_phone || ''),
             cost: payload.cod_amount.toFixed(2),
             sender: senderVal
         });
