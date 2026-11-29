@@ -5768,8 +5768,8 @@ def api_delivery_label_orders():
             COALESCE(so.total_amount, 0) as total_amount,
             COALESCE(so.paid_amount, 0) as paid_amount,
             COALESCE(so.balance_due, 0) as balance_due,
-            COALESCE(so.remarks, '') as remarks,
-            COALESCE(so.created_by, '') as created_by,
+            COALESCE(so.notes, '') as remarks,
+            COALESCE(NULLIF(so.sales_rep, ''), NULLIF(so.completed_by, ''), '') as created_by,
             (SELECT COUNT(*) FROM sales_order_lines sol WHERE sol.sales_order_id = so.id) as item_count,
             (SELECT COALESCE(SUM(COALESCE(sol.quantity_display, sol.quantity, 0)), 0) FROM sales_order_lines sol WHERE sol.sales_order_id = so.id) as total_qty
         FROM sales_orders so
@@ -5896,8 +5896,8 @@ def api_delivery_label_order_detail(id):
         'total_amount': float(order.get('total_amount') or 0.0),
         'paid_amount': float(order.get('paid_amount') or 0.0),
         'balance_due': float(order.get('balance_due') or 0.0),
-        'remarks': order.get('remarks') or '',
-        'created_by': order.get('created_by') or ''
+        'remarks': order.get('notes') or order.get('remarks') or '',
+        'created_by': order.get('sales_rep') or order.get('completed_by') or order.get('created_by') or ''
     }
 
     lines_payload = []
