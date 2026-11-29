@@ -5716,25 +5716,32 @@ def api_delivery_label_orders():
         where_clauses.append("so.order_date >= CURRENT_DATE - INTERVAL '30 days'")
 
     if q:
-        q_like = f"%{q}%"
-        q_digits = re.sub(r'[\s\-().]+', '', q)
-        q_digits_like = f"%{q_digits}%" if q_digits else q_like
-        where_clauses.append("""(
-            so.order_number ILIKE %s
-            OR COALESCE(c.name, '') ILIKE %s
-            OR COALESCE(so.customer_contact, '') ILIKE %s
-            OR COALESCE(so.customer_phone, '') ILIKE %s
-            OR COALESCE(c.phone, '') ILIKE %s
-            OR REPLACE(REPLACE(REPLACE(COALESCE(so.customer_phone, ''), ' ', ''), '-', ''), '.', '') ILIKE %s
-            OR REPLACE(REPLACE(REPLACE(COALESCE(c.phone, ''), ' ', ''), '-', ''), '.', '') ILIKE %s
-            OR COALESCE(so.customer_address, '') ILIKE %s
-            OR COALESCE(so.destination_province, '') ILIKE %s
-        )""")
-        params.extend([
-            q_like, q_like, q_like, q_like, q_like,
-            q_digits_like, q_digits_like,
-            q_like, q_like
-        ])
+        strip_re = r'[\s!"#$%&\'()*+,\-./:;<=>?@\[\\\]^_`{|}~។៕៖ៗ]+'
+        pg_strip_re = r'[[:space:][:punct:]។៕៖ៗ]+'
+        q_clean = re.sub(strip_re, '', q).lower()
+        raw_tokens = [re.sub(strip_re, '', t).lower() for t in re.split(r'[\s]+', q) if t.strip()]
+        tokens = [t for t in raw_tokens if t]
+
+        haystack_expr = (
+            "REGEXP_REPLACE(LOWER(CONCAT_WS(' ', "
+            "so.order_number, c.name, so.customer_contact, "
+            "so.customer_phone, c.phone, "
+            "so.customer_address, c.shipping_address, c.address1, "
+            "so.destination_province, so.carrier, so.delivery_notes, so.notes, "
+            "COALESCE(b.name, 'Main Store HQ'), COALESCE(b.code, 'HQ')"
+            ")), %s, '', 'g')"
+        )
+
+        if q_clean:
+            if len(tokens) > 1:
+                token_clauses = " AND ".join([f"({haystack_expr} LIKE %s)" for _ in tokens])
+                where_clauses.append(f"(({haystack_expr} LIKE %s) OR ({token_clauses}))")
+                params.extend([pg_strip_re, f"%{q_clean}%"])
+                for tok in tokens:
+                    params.extend([pg_strip_re, f"%{tok}%"])
+            else:
+                where_clauses.append(f"({haystack_expr} LIKE %s)")
+                params.extend([pg_strip_re, f"%{q_clean}%"])
 
     where_sql = " AND ".join(where_clauses)
 
@@ -5742,6 +5749,7 @@ def api_delivery_label_orders():
         SELECT COUNT(*) as cnt
         FROM sales_orders so
         LEFT JOIN customers c ON so.customer_id = c.id
+        LEFT JOIN branches b ON so.branch_id = b.id
         WHERE {where_sql}
     """, tuple(params))
     total_count = int(count_row['cnt']) if count_row else 0

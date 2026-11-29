@@ -167,6 +167,7 @@ class ProvinceLabelStationTests(unittest.TestCase):
             html = resp.get_data(as_text=True)
             self.assertIn('Province Delivery Label Station', html)
             self.assertIn('Virak Buntham', html)
+            self.assertIn('DEFAULT_PRODUCT_COST = 30.00', html)
             self.assertNotIn('Back to ERP', html)
 
     def test_label_printer_search_orders_api(self):
@@ -213,7 +214,7 @@ class ProvinceLabelStationTests(unittest.TestCase):
 
         with patch('routes.sales_orders.query_one', side_effect=fake_query_one), \
              patch('routes.sales_orders.query_all', side_effect=fake_query_all):
-            resp = self.client.get('/api/delivery-labels/orders?q=078-226-660&branch=branches')
+            resp = self.client.get('/api/delivery-labels/orders?q=078.226-660&branch=branches')
             self.assertEqual(resp.status_code, 200)
             payload = resp.get_json()
             self.assertTrue(payload['success'])
@@ -221,7 +222,17 @@ class ProvinceLabelStationTests(unittest.TestCase):
             self.assertEqual(payload['orders'][0]['order_number'], 'STM-SO-000123')
             self.assertEqual(payload['orders'][0]['package_count'], 3)
             self.assertIn('so.branch_id IS NOT NULL', captured_sql[0])
+            self.assertIn('REGEXP_REPLACE', captured_sql[0])
             self.assertIn('%078226660%', captured_params[0])
+
+            # Multi-token search ignoring spaces, dots, and symbols
+            captured_sql.clear()
+            captured_params.clear()
+            resp2 = self.client.get('/api/delivery-labels/orders?q=so.stm%20123')
+            self.assertEqual(resp2.status_code, 200)
+            self.assertIn('%sostm123%', captured_params[0])
+            self.assertIn('%sostm%', captured_params[0])
+            self.assertIn('%123%', captured_params[0])
 
     def test_label_printer_branch_lock_and_order_detail(self):
         # Locked to branch 2 -> denied on branch 1 order
