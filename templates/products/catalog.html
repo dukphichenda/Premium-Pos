@@ -8198,6 +8198,24 @@ function updateProductStockUI(data) {
         const numEl = document.getElementById('catTotalStockNum');
         if (numEl) numEl.innerText = Number(totalQty).toLocaleString();
         
+        const sumInHand = document.getElementById('catSummaryInHand');
+        const sumRes = document.getElementById('catSummaryReserved');
+        const sumAvail = document.getElementById('catSummaryAvailable');
+        if (sumInHand && !document.getElementById('ovwAvailableKits')) {
+            const oh = Number(totalQty) || 0;
+            const resVal = data.reserved_qty !== undefined ? (Number(data.reserved_qty) || 0) : (parseFloat(sumRes?.getAttribute('data-raw') || '0') || 0);
+            const av = oh - resVal;
+            sumInHand.innerText = oh.toLocaleString();
+            if (sumRes) {
+                sumRes.setAttribute('data-raw', String(resVal));
+                sumRes.innerText = resVal.toLocaleString();
+            }
+            if (sumAvail) {
+                sumAvail.innerText = av.toLocaleString();
+                sumAvail.parentElement.style.color = av > 0 ? '#059669' : '#DC2626';
+            }
+        }
+
         const bText = document.getElementById('breakdownTotalQtyText');
         if (bText) bText.innerText = Number(totalQty).toLocaleString();
 

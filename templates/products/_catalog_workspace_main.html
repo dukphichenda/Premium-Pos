@@ -439,6 +439,36 @@
                             </a>
                         </div>
 
+                        <!-- Qty in Hand / Reserved / Available Summary Strip -->
+                        {% set _ovw_is_kit = (boms and boms|length > 0) %}
+                        {% set _ovw_in_hand = (on_hand_bundle_qty if _ovw_is_kit else (product.total_qty or 0))|float %}
+                        {% set _ovw_avail = (available_bundle_qty if _ovw_is_kit else ((product.total_qty or 0)|float - (product.reserved_qty or 0)|float))|float %}
+                        {% set _ovw_reserved = (([0.0, _ovw_in_hand - _ovw_avail]|max) if _ovw_is_kit else (product.reserved_qty or 0)|float) %}
+                        {% set _ovw_unit = 'kits' if _ovw_is_kit else (product.uom or 'pcs.') %}
+                        <div class="inflow-cat-stock-trio" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 10px 0;">
+                            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 7px 9px;">
+                                <div style="font-size: 10.5px; font-weight: 600; color: #64748B;">Qty in Hand</div>
+                                <div style="font-size: 13.5px; font-weight: 800; color: {{ '#DC2626' if _ovw_in_hand < 0 else '#0F172A' }}; font-variant-numeric: tabular-nums; margin-top: 2px;">
+                                    <span id="catSummaryInHand">{{ "{:,.0f}".format(_ovw_in_hand) if _ovw_in_hand == _ovw_in_hand|int else "{:,.2f}".format(_ovw_in_hand) }}</span>
+                                    <span style="font-size: 10.5px; font-weight: 500; color: #94A3B8;">{{ _ovw_unit }}</span>
+                                </div>
+                            </div>
+                            <div style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 6px; padding: 7px 9px;">
+                                <div style="font-size: 10.5px; font-weight: 600; color: #92400E;">Reserved</div>
+                                <div style="font-size: 13.5px; font-weight: 800; color: {{ '#D97706' if _ovw_reserved > 0 else '#64748B' }}; font-variant-numeric: tabular-nums; margin-top: 2px;">
+                                    <span id="catSummaryReserved" data-raw="{{ _ovw_reserved }}">{{ "{:,.0f}".format(_ovw_reserved) if _ovw_reserved == _ovw_reserved|int else "{:,.2f}".format(_ovw_reserved) }}</span>
+                                    <span style="font-size: 10.5px; font-weight: 500; color: #B45309;">{{ _ovw_unit }}</span>
+                                </div>
+                            </div>
+                            <div style="background: {{ '#F0FDF4' if _ovw_avail > 0 else '#FEF2F2' }}; border: 1px solid {{ '#BBF7D0' if _ovw_avail > 0 else '#FECACA' }}; border-radius: 6px; padding: 7px 9px;">
+                                <div style="font-size: 10.5px; font-weight: 600; color: {{ '#166534' if _ovw_avail > 0 else '#991B1B' }};">Available</div>
+                                <div style="font-size: 13.5px; font-weight: 800; color: {{ '#059669' if _ovw_avail > 0 else '#DC2626' }}; font-variant-numeric: tabular-nums; margin-top: 2px;">
+                                    <span id="catSummaryAvailable">{{ "{:,.0f}".format(_ovw_avail) if _ovw_avail == _ovw_avail|int else "{:,.2f}".format(_ovw_avail) }}</span>
+                                    <span style="font-size: 10.5px; font-weight: 500; color: {{ '#16A34A' if _ovw_avail > 0 else '#DC2626' }};">{{ _ovw_unit }}</span>
+                                </div>
+                            </div>
+                        </div>
+
                         {% if boms and boms|length > 0 %}
                         <div class="inflow-cat-bundle-avail-banner" style="background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 6px; padding: 6px 10px; margin-top: 6px; margin-bottom: 6px; font-size: 11.5px; color: #0369A1; display: flex; align-items: center; justify-content: space-between; cursor: pointer;" onclick="switchCatalogTab('tabCombined', document.getElementById('pillCombinedTab'))" title="Click to view kit components">
                             <div style="display: flex; align-items: center; gap: 6px;">

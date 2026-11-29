@@ -605,6 +605,7 @@ def _get_product_detail_bundle(product_id, is_partial=False):
     
     total_bom_cost = 0.0
     available_bundle_qty = 999999999
+    on_hand_bundle_qty = 999999999
     is_bundle = len(boms) > 0 or product.get('combine_type') == 'multi'
     bottleneck_component = None
 
@@ -620,11 +621,16 @@ def _get_product_detail_bundle(product_id, is_partial=False):
             c_reserved = float(b.get('component_reserved') or 0.0)
             c_avail = max(0.0, float(b.get('component_available') if b.get('component_available') is not None else (c_stock - c_reserved)))
             b['component_available'] = c_avail
+            possible_oh = max(0, int(c_stock // b_qty)) if b_qty > 0 else 0
+            if possible_oh < on_hand_bundle_qty:
+                on_hand_bundle_qty = possible_oh
             possible = int(c_avail // b_qty) if b_qty > 0 else 0
             b['max_kits_possible'] = max(0, possible)
             if possible < available_bundle_qty:
                 available_bundle_qty = max(0, possible)
                 bottleneck_component = b
+        if on_hand_bundle_qty == 999999999:
+            on_hand_bundle_qty = 0
         total_bom_cost = round(total_bom_cost, 4)
         if product.get('standard_cost') != total_bom_cost or product.get('average_cost') != total_bom_cost:
             execute("UPDATE products SET standard_cost = %s, average_cost = %s, combine_type = 'multi', cost_formula = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = %s", (total_bom_cost, total_bom_cost, product_id))
@@ -633,6 +639,7 @@ def _get_product_detail_bundle(product_id, is_partial=False):
         cost = total_bom_cost
     else:
         available_bundle_qty = 0
+        on_hand_bundle_qty = 0
         if product.get('costing_method') == 'Average':
             cost = float(product['average_cost'] or product['standard_cost'] or 0)
         else:
@@ -987,6 +994,7 @@ def _get_product_detail_bundle(product_id, is_partial=False):
         'boms': boms,
         'total_bom_cost': total_bom_cost,
         'available_bundle_qty': available_bundle_qty,
+        'on_hand_bundle_qty': on_hand_bundle_qty,
         'is_bundle': is_bundle,
         'bottleneck_component': bottleneck_component,
         'combine_options': combine_options,
