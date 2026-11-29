@@ -4411,12 +4411,8 @@ def print_invoice(id):
         else:
             product_cost = float(order.get('total_amount') if order.get('total_amount') is not None else (order.get('balance_due') or 0.0))
 
-        raw_sender = (inv_settings.get('phone') if inv_settings else None) or (company.get('phone') if company else None) or ''
-        sender_phone = ''
-        if raw_sender:
-            sender_phone = re.split(r'[/\\;,|]', str(raw_sender))[0].strip()
-        if not sender_phone:
-            sender_phone = '010 264 731'
+        override_sender = (request.args.get('sender') or request.args.get('sender_phone') or '').strip()
+        sender_phone = override_sender if override_sender else '010 26 47 31'
 
         return render_template('sales/delivery_label_print.html',
                                order=order,
@@ -5640,14 +5636,7 @@ def province_label_station():
 
     delivery_services = _ensure_delivery_services()
     company = query_one("SELECT * FROM companies LIMIT 1") or {'name': 'inFlow Premium'}
-    inv_settings = query_one("SELECT * FROM invoice_settings LIMIT 1") or {}
-
-    raw_sender = (inv_settings.get('phone') if inv_settings else None) or (company.get('phone') if company else None) or ''
-    sender_phone = ''
-    if raw_sender:
-        sender_phone = re.split(r'[/\\;,|]', str(raw_sender))[0].strip()
-    if not sender_phone:
-        sender_phone = '010 264 731'
+    sender_phone = '010 26 47 31'
 
     return render_template(
         'sales/province_label_station.html',

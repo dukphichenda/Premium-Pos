@@ -1573,6 +1573,15 @@
                     <input type="text" id="inputDeliveryNotes" class="field-input" placeholder="e.g. ឡានឈ្នួល 012 345 678 / ទំនិញងាយបែក..." oninput="onLabelFormChange()">
                 </div>
 
+                <!-- Sender Phone (Editable, default 010 26 47 31) -->
+                <div class="form-block">
+                    <div class="form-label-row">
+                        <label class="form-label" for="inputSenderPhone">📞 Sender Phone / លេខទូរស័ព្ទអ្នកផ្ញើ</label>
+                        <button type="button" class="add-carrier-link" onclick="resetSenderPhone()">Default (010 26 47 31)</button>
+                    </div>
+                    <input type="text" id="inputSenderPhone" class="field-input" value="{{ sender_phone or '010 26 47 31' }}" placeholder="010 26 47 31" style="font-family: var(--font-mono); font-weight: 800;" oninput="onLabelFormChange()">
+                </div>
+
                 <!-- Live Thermal Label Preview -->
                 <div class="preview-section-head">
                     <span>LIVE THERMAL LABEL PREVIEW (80×100MM)</span>
@@ -1609,7 +1618,7 @@
                         </div>
                         <div class="tc-box" style="display:flex; justify-content:space-between; align-items:center;">
                             <span class="tc-label">អ្នកផ្ញើ / SENDER:</span>
-                            <span class="tc-phone" style="font-size:11px;">{{ sender_phone }}</span>
+                            <span class="tc-phone" id="prevSenderPhone" style="font-size:11px;">{{ sender_phone or '010 26 47 31' }}</span>
                         </div>
                         <div class="tc-fragile">⚠ ទំនិញងាយបែក / FRAGILE - HANDLE WITH CARE ⚠</div>
                     </div>
@@ -1660,6 +1669,7 @@
 <script>
     const LOCKED_BRANCH_ID = {{ locked_branch_id|tojson }};
     const DEFAULT_PRODUCT_COST = 30.00;
+    const DEFAULT_SENDER_PHONE = {{ (sender_phone or '010 26 47 31')|tojson }};
     let deliveryServices = {{ delivery_services|tojson }};
 
     let state = {
@@ -2064,6 +2074,12 @@
         updateLivePreview();
     }
 
+    function resetSenderPhone() {
+        const inp = document.getElementById('inputSenderPhone');
+        if (inp) inp.value = DEFAULT_SENDER_PHONE;
+        onLabelFormChange();
+    }
+
     function updateLivePreview() {
         const o = state.selectedOrder;
         if (!o) return;
@@ -2074,6 +2090,8 @@
         const addr = document.getElementById('inputAddress').value.trim();
         const notes = document.getElementById('inputDeliveryNotes').value.trim();
         const cost = Math.max(0, parseFloat(document.getElementById('inputCodAmount').value || '0') || 0);
+        const senderEl = document.getElementById('inputSenderPhone');
+        const senderPhone = (senderEl ? senderEl.value.trim() : '') || DEFAULT_SENDER_PHONE;
 
         document.getElementById('caseHintText').textContent =
             cases === 1 ? 'Prints 1 sticker' : `Prints ${cases} stickers`;
@@ -2096,6 +2114,8 @@
         document.getElementById('prevPhone').textContent = o.customer_phone || '-';
         document.getElementById('prevCases').textContent = `1 / ${cases}`;
         document.getElementById('prevCost').textContent = fmtMoney(cost);
+        const prevSender = document.getElementById('prevSenderPhone');
+        if (prevSender) prevSender.textContent = senderPhone;
     }
 
     function getShippingPayload() {
@@ -2171,13 +2191,17 @@
         }
         btn.disabled = false;
 
+        const senderInput = document.getElementById('inputSenderPhone');
+        const senderVal = (senderInput ? senderInput.value.trim() : '') || DEFAULT_SENDER_PHONE;
+
         const qs = new URLSearchParams({
             type: 'label',
             carrier: payload.carrier,
             packages: String(payload.package_count),
             notes: payload.delivery_notes,
             address: payload.customer_address,
-            cost: payload.cod_amount.toFixed(2)
+            cost: payload.cod_amount.toFixed(2),
+            sender: senderVal
         });
         if (autoPrint) {
             qs.set('autoprint', '1');
