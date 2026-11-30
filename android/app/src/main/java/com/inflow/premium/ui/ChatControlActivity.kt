@@ -15,6 +15,12 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -49,6 +55,10 @@ class ChatControlActivity : AppCompatActivity() {
     private val uiScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     private var activeFilter: String = "all" // all | telegram | facebook | unread
+    private var directWebMode: String? = null // null | telegram | facebook
+    private var telegramWebLoaded: Boolean = false
+    private var facebookWebLoaded: Boolean = false
+    private var connectedApiAccounts: Int = 0
     private var currentQuery: String = ""
     private var searchJob: Job? = null
     private var pollJob: Job? = null
@@ -78,15 +88,23 @@ class ChatControlActivity : AppCompatActivity() {
         )
         binding.topHeader.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
             val topH = v.height
-            if (topH > 0 && binding.scrollChatInbox.paddingTop != topH + 8) {
-                binding.scrollChatInbox.setPadding(
-                    binding.scrollChatInbox.paddingLeft,
-                    topH + 8,
-                    binding.scrollChatInbox.paddingRight,
-                    binding.scrollChatInbox.paddingBottom
-                )
+            if (topH > 0) {
+                if (binding.scrollChatInbox.paddingTop != topH + 8) {
+                    binding.scrollChatInbox.setPadding(
+                        binding.scrollChatInbox.paddingLeft,
+                        topH + 8,
+                        binding.scrollChatInbox.paddingRight,
+                        binding.scrollChatInbox.paddingBottom
+                    )
+                }
+                if (binding.directWebContainer.paddingTop != topH) {
+                    binding.directWebContainer.setPadding(0, topH, 0, 0)
+                }
             }
         }
+
+        setupDirectWebView(binding.webTelegramDirect)
+        setupDirectWebView(binding.webFacebookDirect)
 
         adapter = ConversationAdapter(
             uiScope,
@@ -105,19 +123,37 @@ class ChatControlActivity : AppCompatActivity() {
         binding.rvChatInbox.layoutManager = LinearLayoutManager(this)
         binding.rvChatInbox.adapter = adapter
 
-        binding.btnChatBack.setOnClickListener { finish() }
+        binding.btnChatBack.setOnClickListener { handleBackAction() }
         binding.btnChatSync.setOnClickListener {
-            Toast.makeText(this, "Syncing Telegram & Facebook messages...", Toast.LENGTH_SHORT).show()
-            loadInbox(syncNow = true)
+            when (directWebMode) {
+                "telegram" -> binding.webTelegramDirect.reload()
+                "facebook" -> binding.webFacebookDirect.reload()
+                else -> {
+                    Toast.makeText(this, "Syncing Telegram & Facebook messages...", Toast.LENGTH_SHORT).show()
+                    loadInbox(syncNow = true)
+                }
+            }
         }
         binding.btnChatAccounts.setOnClickListener { openAccountsMenu() }
         binding.btnEmptyConnect.setOnClickListener { openAccountsMenu() }
+        binding.btnQuickLoginFacebook.setOnClickListener { openDirectWebChannel("facebook") }
+        binding.btnQuickLoginTelegram.setOnClickListener { openDirectWebChannel("telegram") }
+        binding.btnWebNewSo.setOnClickListener {
+            startActivity(
+                Intent(this, SalesOrderDetailActivity::class.java)
+                    .putExtra(SalesOrderDetailActivity.EXTRA_ORDER_ID, 0)
+            )
+        }
         binding.swipeChatInbox.setOnRefreshListener { loadInbox(syncNow = true) }
 
-        binding.chipFilterAll.setOnClickListener { setFilter("all") }
-        binding.chipFilterTelegram.setOnClickListener { setFilter("telegram") }
-        binding.chipFilterFacebook.setOnClickListener { setFilter("facebook") }
-        binding.chipFilterUnread.setOnClickListener { setFilter("unread") }
+        binding.chipFilterAll.setOnClickListener { closeDirectWebToInbox("all") }
+        binding.chipFilterTelegram.setOnClickListener {
+            if (connectedApiAccounts == 0) openDirectWebChannel("telegram") else closeDirectWebToInbox("telegram")
+        }
+        binding.chipFilterFacebook.setOnClickListener {
+            if (connectedApiAccounts == 0) openDirectWebChannel("facebook") else closeDirectWebToInbox("facebook")
+        }
+        binding.chipFilterUnread.setOnClickListener { closeDirectWebToInbox("unread") }
 
         binding.etChatSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -157,6 +193,100 @@ class ChatControlActivity : AppCompatActivity() {
                 loadInbox(syncNow = false, silent = true)
             }
         }
+    }
+
+    @Suppress("SetJavaScriptEnabled")
+    private fun setupDirectWebView(wv: WebView) {
+        val cm = CookieManager.getInstance()
+        cm.setAcceptCookie(true)
+        cm.setAcceptThirdPartyCookies(wv, true)
+        wv.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            allowFileAccess = true
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            javaScriptCanOpenWindowsAutomatically = true
+            setSupportMultipleWindows(false)
+            userAgentString = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+        }
+        wv.webChromeClient = WebChromeClient()
+        wv.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val url = request?.url?.toString().orEmpty()
+                if (url.startsWith("http://") || url.startsWith("https://")) {
+                    return false
+                }
+                return true
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                CookieManager.getInstance().flush()
+            }
+        }
+    }
+
+    private fun openDirectWebChannel(channel: String) {
+        directWebMode = channel
+        activeFilter = channel
+        updateFilterUi()
+        binding.etChatSearch.visibility = View.GONE
+        binding.swipeChatInbox.visibility = View.GONE
+        binding.directWebContainer.visibility = View.VISIBLE
+
+        if (channel == "facebook") {
+            binding.webTelegramDirect.visibility = View.GONE
+            binding.webFacebookDirect.visibility = View.VISIBLE
+            binding.tvChatStatusSub.text = "Facebook Page • Normal Login"
+            if (!facebookWebLoaded) {
+                facebookWebLoaded = true
+                binding.webFacebookDirect.loadUrl("https://business.facebook.com/latest/inbox/all")
+            }
+        } else {
+            binding.webFacebookDirect.visibility = View.GONE
+            binding.webTelegramDirect.visibility = View.VISIBLE
+            binding.tvChatStatusSub.text = "Telegram • Normal Login"
+            if (!telegramWebLoaded) {
+                telegramWebLoaded = true
+                binding.webTelegramDirect.loadUrl("https://web.telegram.org/k/")
+            }
+        }
+    }
+
+    private fun closeDirectWebToInbox(filter: String) {
+        directWebMode = null
+        binding.directWebContainer.visibility = View.GONE
+        binding.etChatSearch.visibility = View.VISIBLE
+        binding.swipeChatInbox.visibility = View.VISIBLE
+        setFilter(filter)
+    }
+
+    private fun handleBackAction() {
+        when (directWebMode) {
+            "facebook" -> {
+                if (binding.webFacebookDirect.canGoBack()) {
+                    binding.webFacebookDirect.goBack()
+                    return
+                }
+                closeDirectWebToInbox("all")
+            }
+            "telegram" -> {
+                if (binding.webTelegramDirect.canGoBack()) {
+                    binding.webTelegramDirect.goBack()
+                    return
+                }
+                closeDirectWebToInbox("all")
+            }
+            else -> finish()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        handleBackAction()
     }
 
     private fun setFilter(f: String) {
@@ -212,10 +342,13 @@ class ChatControlActivity : AppCompatActivity() {
                     query = currentQuery,
                     syncNow = syncNow
                 )
-                binding.tvChatStatusSub.text = when {
-                    res.connectedAccountsCount == 0 -> "Not connected yet"
-                    res.totalUnread > 0 -> "${res.connectedAccountsCount} channels • ${res.totalUnread} unread"
-                    else -> "${res.connectedAccountsCount} channels active"
+                connectedApiAccounts = res.connectedAccountsCount
+                if (directWebMode == null) {
+                    binding.tvChatStatusSub.text = when {
+                        res.connectedAccountsCount == 0 -> "Telegram & Facebook"
+                        res.totalUnread > 0 -> "${res.connectedAccountsCount} channels • ${res.totalUnread} unread"
+                        else -> "${res.connectedAccountsCount} channels active"
+                    }
                 }
                 binding.btnChatAccounts.text = if (res.connectedAccountsCount > 0) "Channels (${res.connectedAccountsCount})" else "Login"
 
@@ -255,10 +388,11 @@ class ChatControlActivity : AppCompatActivity() {
             }
             val accounts = accResp?.accounts.orEmpty()
             val items = mutableListOf<String>()
-            items.add("Telegram Login: Phone Number + OTP")
-            items.add("Telegram Bot: @BotFather Token")
-            items.add("Facebook Inbox: Connect Page Token")
-            items.add("Quick Web Login: Open Telegram Web / FB Suite")
+            items.add("Facebook Normal Login (Email & Password)")
+            items.add("Telegram Normal Login (Phone / QR)")
+            items.add("API Sync: Telegram Phone + OTP (Telethon)")
+            items.add("API Sync: Telegram Bot (@BotFather Token)")
+            items.add("API Sync: Facebook Page Token")
             for (a in accounts) {
                 val pLabel = if (a.platform == "facebook") "Connected FB" else "Connected TG"
                 items.add("$pLabel: ${a.displayName} (Tap to disconnect)")
@@ -268,12 +402,13 @@ class ChatControlActivity : AppCompatActivity() {
                 .setTitle("Chat Box Login")
                 .setItems(items.toTypedArray()) { _, which ->
                     when (which) {
-                        0 -> showTelegramPhoneLoginStep1()
-                        1 -> showTelegramBotDialog()
-                        2 -> showFacebookPageConnectDialog(accResp?.fbWebhookUrl.orEmpty(), accResp?.fbVerifyToken.orEmpty())
-                        3 -> showDirectWebInboxPicker()
+                        0 -> openDirectWebChannel("facebook")
+                        1 -> openDirectWebChannel("telegram")
+                        2 -> showTelegramPhoneLoginStep1()
+                        3 -> showTelegramBotDialog()
+                        4 -> showFacebookPageConnectDialog(accResp?.fbWebhookUrl.orEmpty(), accResp?.fbVerifyToken.orEmpty())
                         else -> {
-                            val acc = accounts.getOrNull(which - 4)
+                            val acc = accounts.getOrNull(which - 5)
                             if (acc != null) confirmDisconnectAccount(acc)
                         }
                     }
