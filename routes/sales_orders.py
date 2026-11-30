@@ -5721,77 +5721,93 @@ def api_delivery_label_orders():
         where_clauses.append("so.order_date >= CURRENT_DATE - INTERVAL '30 days'")
 
     if q:
+        strip_chars = ' \t\r\n!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~។៕៖ៗ'
         strip_re = r'[\s!"#$%&\'()*+,\-./:;<=>?@\[\\\]^_`{|}~។៕៖ៗ]+'
-        pg_strip_re = r'[[:space:][:punct:]។៕៖ៗ]+'
         q_clean = re.sub(strip_re, '', q).lower()
         raw_tokens = [re.sub(strip_re, '', t).lower() for t in re.split(r'[\s]+', q) if t.strip()]
         tokens = [t for t in raw_tokens if t]
 
         haystack_expr = (
-            "REGEXP_REPLACE(LOWER(CONCAT_WS(' ', "
+            "TRANSLATE(LOWER(CONCAT_WS(' ', "
             "so.order_number, c.name, so.customer_contact, "
             "so.customer_phone, c.phone, "
-            "so.customer_address, c.shipping_address, c.address1, "
-            "so.destination_province, so.carrier, so.delivery_notes, so.notes, "
-            "COALESCE(b.name, 'Main Store HQ'), COALESCE(b.code, 'HQ')"
-            ")), %s, '', 'g')"
+            "so.customer_address, so.destination_province, so.carrier, "
+            "COALESCE(b.code, 'HQ')"
+            ")), %s, '')"
         )
 
         if q_clean:
             if len(tokens) > 1:
-                token_clauses = " AND ".join([f"({haystack_expr} LIKE %s)" for _ in tokens])
-                where_clauses.append(f"(({haystack_expr} LIKE %s) OR ({token_clauses}))")
-                params.extend([pg_strip_re, f"%{q_clean}%"])
+                token_clauses = " AND ".join(["(h.norm LIKE %s)" for _ in tokens])
+                where_clauses.append(f"((h.norm LIKE %s) OR ({token_clauses}))")
+                params.append(f"%{q_clean}%")
                 for tok in tokens:
-                    params.extend([pg_strip_re, f"%{tok}%"])
+                    params.append(f"%{tok}%")
             else:
-                where_clauses.append(f"({haystack_expr} LIKE %s)")
-                params.extend([pg_strip_re, f"%{q_clean}%"])
+                where_clauses.append("(h.norm LIKE %s)")
+                params.append(f"%{q_clean}%")
+        norm_join = f"CROSS JOIN LATERAL (SELECT {haystack_expr} AS norm) h"
+        norm_params = [strip_chars]
+    else:
+        norm_join = ""
+        norm_params = []
 
     where_sql = " AND ".join(where_clauses)
 
-    count_row = query_one(f"""
-        SELECT COUNT(*) as cnt
-        FROM sales_orders so
-        LEFT JOIN customers c ON so.customer_id = c.id
-        LEFT JOIN branches b ON so.branch_id = b.id
-        WHERE {where_sql}
-    """, tuple(params))
-    total_count = int(count_row['cnt']) if count_row else 0
-
+    # Single-pass query fetching limit + 1 rows (avoids expensive double full-table COUNT(*) scan on 23k+ orders)
+    fetch_limit = limit + 1
     rows = query_all(f"""
+        WITH matched AS (
+            SELECT
+                so.id,
+                so.order_number,
+                so.order_date,
+                so.status,
+                so.payment_status,
+                so.branch_id,
+                COALESCE(b.name, 'Main Store (HQ)') as branch_name,
+                COALESCE(b.code, 'HQ') as branch_code,
+                COALESCE(b.color, '#0EA5E9') as branch_color,
+                COALESCE(c.name, NULLIF(so.customer_contact, ''), 'Walk-in Customer') as customer_name,
+                COALESCE(NULLIF(so.customer_phone, ''), NULLIF(c.phone, ''), '') as customer_phone,
+                COALESCE(NULLIF(so.customer_address, ''), NULLIF(c.shipping_address, ''), NULLIF(c.address1, ''), NULLIF(c.billing_address, ''), '') as customer_address,
+                COALESCE(so.destination_province, '') as destination_province,
+                COALESCE(so.carrier, '') as carrier,
+                COALESCE(so.package_count, 1) as package_count,
+                COALESCE(so.delivery_notes, '') as delivery_notes,
+                COALESCE(so.cod_amount, 0) as cod_amount,
+                COALESCE(so.total_amount, 0) as total_amount,
+                COALESCE(so.paid_amount, 0) as paid_amount,
+                COALESCE(so.balance_due, 0) as balance_due,
+                COALESCE(so.notes, '') as remarks,
+                COALESCE(NULLIF(so.sales_rep, ''), NULLIF(so.completed_by, ''), '') as created_by
+            FROM sales_orders so
+            LEFT JOIN customers c ON so.customer_id = c.id
+            LEFT JOIN branches b ON so.branch_id = b.id
+            {norm_join}
+            WHERE {where_sql}
+            ORDER BY so.order_date DESC, so.id DESC
+            LIMIT %s OFFSET %s
+        )
         SELECT
-            so.id,
-            so.order_number,
-            so.order_date,
-            so.status,
-            so.payment_status,
-            so.branch_id,
-            COALESCE(b.name, 'Main Store (HQ)') as branch_name,
-            COALESCE(b.code, 'HQ') as branch_code,
-            COALESCE(b.color, '#0EA5E9') as branch_color,
-            COALESCE(c.name, NULLIF(so.customer_contact, ''), 'Walk-in Customer') as customer_name,
-            COALESCE(NULLIF(so.customer_phone, ''), NULLIF(c.phone, ''), '') as customer_phone,
-            COALESCE(NULLIF(so.customer_address, ''), NULLIF(c.shipping_address, ''), NULLIF(c.address1, ''), NULLIF(c.billing_address, ''), '') as customer_address,
-            COALESCE(so.destination_province, '') as destination_province,
-            COALESCE(so.carrier, '') as carrier,
-            COALESCE(so.package_count, 1) as package_count,
-            COALESCE(so.delivery_notes, '') as delivery_notes,
-            COALESCE(so.cod_amount, 0) as cod_amount,
-            COALESCE(so.total_amount, 0) as total_amount,
-            COALESCE(so.paid_amount, 0) as paid_amount,
-            COALESCE(so.balance_due, 0) as balance_due,
-            COALESCE(so.notes, '') as remarks,
-            COALESCE(NULLIF(so.sales_rep, ''), NULLIF(so.completed_by, ''), '') as created_by,
-            (SELECT COUNT(*) FROM sales_order_lines sol WHERE sol.sales_order_id = so.id) as item_count,
-            (SELECT COALESCE(SUM(COALESCE(sol.quantity_display, sol.quantity, 0)), 0) FROM sales_order_lines sol WHERE sol.sales_order_id = so.id) as total_qty
-        FROM sales_orders so
-        LEFT JOIN customers c ON so.customer_id = c.id
-        LEFT JOIN branches b ON so.branch_id = b.id
-        WHERE {where_sql}
-        ORDER BY so.order_date DESC, so.id DESC
-        LIMIT %s OFFSET %s
-    """, tuple(params + [limit, offset]))
+            m.*,
+            COALESCE(lc.item_count, 0) as item_count,
+            COALESCE(lc.total_qty, 0) as total_qty
+        FROM matched m
+        LEFT JOIN LATERAL (
+            SELECT
+                COUNT(*) as item_count,
+                COALESCE(SUM(COALESCE(sol.quantity_display, sol.quantity, 0)), 0) as total_qty
+            FROM sales_order_lines sol
+            WHERE sol.sales_order_id = m.id
+        ) lc ON TRUE
+        ORDER BY m.order_date DESC, m.id DESC
+    """, tuple(norm_params + params + [fetch_limit, offset]))
+
+    has_more = len(rows) > limit
+    if has_more:
+        rows = rows[:limit]
+    total_count = offset + len(rows) + (1 if has_more else 0)
 
     orders_out = []
     for r in rows:
@@ -5830,7 +5846,7 @@ def api_delivery_label_orders():
         'success': True,
         'orders': orders_out,
         'total': total_count,
-        'has_more': (offset + len(orders_out)) < total_count
+        'has_more': has_more
     })
 
 

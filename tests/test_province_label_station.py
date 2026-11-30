@@ -184,6 +184,8 @@ class ProvinceLabelStationTests(unittest.TestCase):
 
         def fake_query_all(sql, params=()):
             if 'FROM sales_orders so' in sql:
+                captured_sql.append(sql)
+                captured_params.append(params)
                 return [{
                     'id': 501,
                     'order_number': 'STM-SO-000123',
@@ -212,8 +214,7 @@ class ProvinceLabelStationTests(unittest.TestCase):
                 }]
             return []
 
-        with patch('routes.sales_orders.query_one', side_effect=fake_query_one), \
-             patch('routes.sales_orders.query_all', side_effect=fake_query_all):
+        with patch('routes.sales_orders.query_all', side_effect=fake_query_all):
             resp = self.client.get('/api/delivery-labels/orders?q=078.226-660&branch=branches')
             self.assertEqual(resp.status_code, 200)
             payload = resp.get_json()
@@ -222,7 +223,7 @@ class ProvinceLabelStationTests(unittest.TestCase):
             self.assertEqual(payload['orders'][0]['order_number'], 'STM-SO-000123')
             self.assertEqual(payload['orders'][0]['package_count'], 3)
             self.assertIn('so.branch_id IS NOT NULL', captured_sql[0])
-            self.assertIn('REGEXP_REPLACE', captured_sql[0])
+            self.assertIn('TRANSLATE(', captured_sql[0])
             self.assertIn('%078226660%', captured_params[0])
 
             # Multi-token search ignoring spaces, dots, and symbols

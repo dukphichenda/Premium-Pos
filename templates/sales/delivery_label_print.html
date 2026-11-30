@@ -389,11 +389,22 @@
             margin-top: 1px;
         }
 
-        /* Simple Label Style (Receiver Name, Phone, Case Count Only) */
+        /* Simple Label Style (Receiver Name, Phone, Case Count + Top Fragile Notice) */
         .label-frame.simple-frame {
-            padding: 3mm 2.5mm;
+            padding: 2.5mm 2.2mm;
             justify-content: space-between;
-            gap: 2.5mm;
+            gap: 2.2mm;
+        }
+        .simple-top-caution {
+            background: #000000;
+            color: #FFFFFF;
+            text-align: center;
+            font-size: 13px;
+            font-weight: 900;
+            padding: 4px 4px;
+            line-height: 1.25;
+            letter-spacing: normal !important;
+            font-family: 'Kantumruy Pro', 'Khmer OS Battambang', 'Khmer OS Content', sans-serif;
         }
         .simple-block {
             border: 2.2px solid #000000;
@@ -563,35 +574,36 @@
             background: #000000;
             color: #FFFFFF;
             text-align: center;
-            font-weight: 800;
+            font-weight: 900;
             line-height: 1.2;
-            padding: 1.5px 3px;
+            padding: 2.5px 4px;
             flex-shrink: 0;
+            border-bottom: 1.5px solid #000000;
             font-family: 'Kantumruy Pro', 'Khmer OS Battambang', 'Khmer OS Content', sans-serif;
         }
 
         /* Exact per-row-count typography scaling */
-        .rows-2 .simple-strip-left { padding: 5px 7px; gap: 5px; }
+        .rows-2 .simple-strip-left { padding: 4px 7px; gap: 5px; }
         .rows-2 .simple-strip-name { font-size: 16px; }
         .rows-2 .simple-strip-phone { font-size: 14.5px; border: 1.8px dashed #000000; padding: 2px 5px; display: inline-block; align-self: flex-start; max-width: 100%; }
         .rows-2 .simple-strip-case { min-width: 20mm; }
         .rows-2 .simple-strip-case-head { font-size: 8px; padding: 1.5px 3px; }
         .rows-2 .simple-strip-case-val { font-size: 20px; }
-        .rows-2 .simple-strip-caution { font-size: 9px; padding: 2px 3px; }
+        .rows-2 .simple-strip-caution { font-size: 13px; padding: 3px 4px; }
 
         .rows-3 .simple-strip-left { padding: 3px 6px; gap: 3px; }
         .rows-3 .simple-strip-name { font-size: 13.5px; }
         .rows-3 .simple-strip-phone { font-size: 12.5px; }
         .rows-3 .simple-strip-case { min-width: 18.5mm; }
         .rows-3 .simple-strip-case-val { font-size: 16.5px; }
-        .rows-3 .simple-strip-caution { font-size: 8px; padding: 1.5px 3px; }
+        .rows-3 .simple-strip-caution { font-size: 11.5px; padding: 2.5px 4px; }
 
         .rows-4 .simple-strip-left { padding: 2px 5px; gap: 1.5px; }
         .rows-4 .simple-strip-name { font-size: 11.5px; }
         .rows-4 .simple-strip-phone { font-size: 11px; }
         .rows-4 .simple-strip-case { min-width: 17mm; }
         .rows-4 .simple-strip-case-val { font-size: 14.5px; }
-        .rows-4 .simple-strip-caution { font-size: 7.5px; padding: 1px 2px; }
+        .rows-4 .simple-strip-caution { font-size: 10.5px; padding: 2px 3px; }
 
         .rows-5 .simple-strip-left { padding: 1.5px 4px; gap: 1px; }
         .rows-5 .simple-strip-name { font-size: 10px; line-height: 1.1; }
@@ -599,7 +611,7 @@
         .rows-5 .simple-strip-case { min-width: 16mm; }
         .rows-5 .simple-strip-case-head { font-size: 6px; }
         .rows-5 .simple-strip-case-val { font-size: 13px; }
-        .rows-5 .simple-strip-caution { font-size: 6.5px; padding: 1px 2px; }
+        .rows-5 .simple-strip-caution { font-size: 9.5px; padding: 1.5px 3px; }
 
         .rows-6 .simple-strip-left { padding: 1px 4px; gap: 0.5px; }
         .rows-6 .simple-strip-name { font-size: 9px; line-height: 1.05; }
@@ -607,7 +619,7 @@
         .rows-6 .simple-strip-case { min-width: 15mm; }
         .rows-6 .simple-strip-case-head { font-size: 5.5px; padding: 0.5px 2px; }
         .rows-6 .simple-strip-case-val { font-size: 11.5px; }
-        .rows-6 .simple-strip-caution { font-size: 6px; padding: 0.5px 2px; }
+        .rows-6 .simple-strip-caution { font-size: 8.5px; padding: 1px 2px; }
 
         /* Print Media Styles */
         @media print {
@@ -769,6 +781,7 @@
                         {% if c_num <= package_count %}
                         <div class="simple-row-slot">
                             <div class="simple-strip">
+                                <div class="simple-strip-caution">⚠ ទំនិញប្រយ័ត្នបែក / FRAGILE ⚠</div>
                                 <div class="simple-strip-main">
                                     <div class="simple-strip-left">
                                         <div class="simple-strip-name">{{ order.customer_name or order.customer_contact or 'អតិថិជន (Customer)' }}</div>
@@ -779,7 +792,6 @@
                                         <div class="simple-strip-case-val labelCaseDisplay-{{ c_num }}">{{ c_num }} / {{ package_count }}</div>
                                     </div>
                                 </div>
-                                <div class="simple-strip-caution">⚠ ទំនិញប្រយ័ត្នបែក / FRAGILE ⚠</div>
                             </div>
                         </div>
                         {% else %}
@@ -794,6 +806,7 @@
         <div class="label-page" data-case-index="{{ c_num }}">
             {% if label_style == 'simple' %}
             <div class="label-frame simple-frame">
+                <div class="simple-top-caution">⚠ ទំនិញប្រយ័ត្នបែក / FRAGILE ⚠</div>
                 <div class="simple-block simple-block-receiver">
                     <div class="simple-head">អ្នកទទួល / RECEIVER</div>
                     <div class="simple-body">
@@ -811,9 +824,6 @@
                     <div class="simple-body">
                         <div class="simple-case-val labelCaseDisplay-{{ c_num }}">{{ c_num }} / {{ package_count }}</div>
                     </div>
-                </div>
-                <div class="caution-box">
-                    <span class="caution-km">⚠ ទំនិញប្រយ័ត្នបែក</span> / <span class="caution-en">FRAGILE - HANDLE WITH CARE ⚠</span>
                 </div>
             </div>
             {% else %}
@@ -1059,6 +1069,7 @@
                             slotsHtml += `
                             <div class="simple-row-slot">
                                 <div class="simple-strip">
+                                    <div class="simple-strip-caution">⚠ ទំនិញប្រយ័ត្នបែក / FRAGILE ⚠</div>
                                     <div class="simple-strip-main">
                                         <div class="simple-strip-left">
                                             <div class="simple-strip-name">${customerName}</div>
@@ -1069,7 +1080,6 @@
                                             <div class="simple-strip-case-val labelCaseDisplay-${c}">${c} / ${totalCount}</div>
                                         </div>
                                     </div>
-                                    <div class="simple-strip-caution">⚠ ទំនិញប្រយ័ត្នបែក / FRAGILE ⚠</div>
                                 </div>
                             </div>`;
                         } else {
@@ -1092,6 +1102,7 @@
                     html += `
                     <div class="label-page" data-case-index="${c}">
                         <div class="label-frame simple-frame">
+                            <div class="simple-top-caution">⚠ ទំនិញប្រយ័ត្នបែក / FRAGILE ⚠</div>
                             <div class="simple-block simple-block-receiver">
                                 <div class="simple-head">អ្នកទទួល / RECEIVER</div>
                                 <div class="simple-body">
@@ -1109,9 +1120,6 @@
                                 <div class="simple-body">
                                     <div class="simple-case-val labelCaseDisplay-${c}">${c} / ${totalCount}</div>
                                 </div>
-                            </div>
-                            <div class="caution-box">
-                                <span class="caution-km">⚠ ទំនិញប្រយ័ត្នបែក</span> / <span class="caution-en">FRAGILE - HANDLE WITH CARE ⚠</span>
                             </div>
                         </div>
                     </div>`;
