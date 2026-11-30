@@ -641,6 +641,7 @@ def api_connect_telegram_bot():
         acc_id = execute_returning_id("""
             INSERT INTO chat_accounts (platform, account_type, external_account_id, display_name, handle, credentials_json)
             VALUES ('telegram', 'telegram_bot', %s, %s, %s, %s)
+            RETURNING id
         """, (bot_id, bot_name, bot_user, creds_str))
 
     # Register live webhook on public HTTPS domain
@@ -745,6 +746,7 @@ def api_telegram_phone_verify_code():
             acc_id = execute_returning_id("""
                 INSERT INTO chat_accounts (platform, account_type, external_account_id, display_name, handle, credentials_json)
                 VALUES ('telegram', 'telegram_user', %s, %s, %s, %s)
+                RETURNING id
             """, (uid, disp, handle, creds_str))
 
         # Immediately sync recent private Telegram dialogs
@@ -852,6 +854,7 @@ def _save_fb_page_account(page_id, page_name, avatar_url, page_token):
     return execute_returning_id("""
         INSERT INTO chat_accounts (platform, account_type, external_account_id, display_name, handle, avatar_url, credentials_json)
         VALUES ('facebook', 'facebook_page', %s, %s, 'Facebook Page', %s, %s)
+        RETURNING id
     """, (page_id, page_name, avatar_url, creds_str))
 
 
