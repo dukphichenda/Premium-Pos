@@ -58,6 +58,44 @@ def _normalize_accounts(accounts_data):
 
     return [acc.copy() for acc in DEFAULT_ACCOUNTS_LIST]
 
+
+def _is_untouched_default_accounts(accounts_data):
+    """Returns True if accounts_data is empty or strictly identical to untouched zeroed DEFAULT_ACCOUNTS_LIST."""
+    if not accounts_data:
+        return True
+    norm = _normalize_accounts(accounts_data)
+    if len(norm) != len(DEFAULT_ACCOUNTS_LIST):
+        return False
+    for a, d in zip(norm, DEFAULT_ACCOUNTS_LIST):
+        if a['name'] != d['name'] or abs(float(a.get('amount') or 0.0)) > 1e-9:
+            return False
+    return True
+
+
+def _get_previous_month_accounts(month_key, branch_id_val=None):
+    """Copies Cash & Bank Accounts Count from the most recent prior month for the same store/branch."""
+    if branch_id_val is not None:
+        prev_rows = query_all("""
+            SELECT accounts_json FROM monthly_cash_summaries
+            WHERE month_key < %s AND branch_id = %s
+            ORDER BY month_key DESC
+            LIMIT 6
+        """, (month_key, branch_id_val))
+    else:
+        prev_rows = query_all("""
+            SELECT accounts_json FROM monthly_cash_summaries
+            WHERE month_key < %s AND (branch_id IS NULL OR branch_id = 0)
+            ORDER BY month_key DESC
+            LIMIT 6
+        """, (month_key,))
+
+    for row in prev_rows:
+        raw = row.get('accounts_json')
+        if raw and not _is_untouched_default_accounts(raw):
+            return _normalize_accounts(raw)
+
+    return [acc.copy() for acc in DEFAULT_ACCOUNTS_LIST]
+
 def _get_current_month_key():
     return datetime.now().strftime('%Y-%m')
 
@@ -238,19 +276,28 @@ def _get_or_create_monthly_summary(month_key, branch_id='main'):
         prev_m = _get_previous_month_key(month_key)
         scope_arg = str(branch_id_val) if branch_id_val is not None else 'main'
         carried_opening = _calculate_month_money_in_hand(prev_m, branch_id=scope_arg) if prev_m else 0.0
+        carried_accounts = _get_previous_month_accounts(month_key, branch_id_val=branch_id_val)
 
         if branch_id_val is not None:
             execute("""
                 INSERT INTO monthly_cash_summaries (month_key, branch_id, opening_balance, manual_opening_balance, media_expense, manual_media_income, clear_stm, clear_sk, accounts_json)
                 VALUES (%s, %s, %s, NULL, 0.0, NULL, 0.0, 0.0, %s)
-            """, (month_key, branch_id_val, carried_opening, json.dumps(DEFAULT_ACCOUNTS_LIST)))
+            """, (month_key, branch_id_val, carried_opening, json.dumps(carried_accounts)))
             summary = query_one("SELECT * FROM monthly_cash_summaries WHERE month_key = %s AND branch_id = %s", (month_key, branch_id_val))
         else:
             execute("""
                 INSERT INTO monthly_cash_summaries (month_key, branch_id, opening_balance, manual_opening_balance, media_expense, manual_media_income, clear_stm, clear_sk, accounts_json)
                 VALUES (%s, NULL, %s, NULL, 0.0, NULL, 0.0, 0.0, %s)
-            """, (month_key, carried_opening, json.dumps(DEFAULT_ACCOUNTS_LIST)))
+            """, (month_key, carried_opening, json.dumps(carried_accounts)))
             summary = query_one("SELECT * FROM monthly_cash_summaries WHERE month_key = %s AND (branch_id IS NULL OR branch_id = 0)", (month_key,))
+    elif _is_untouched_default_accounts(summary.get('accounts_json')):
+        carried_accounts = _get_previous_month_accounts(month_key, branch_id_val=branch_id_val)
+        if not _is_untouched_default_accounts(carried_accounts):
+            execute(
+                "UPDATE monthly_cash_summaries SET accounts_json = %s, updated_at = CURRENT_TIMESTAMP WHERE id = %s",
+                (json.dumps(carried_accounts), summary['id'])
+            )
+            summary['accounts_json'] = carried_accounts
 
     return summary
 
@@ -959,7 +1006,7 @@ def update_monthly_summary():
         elif existing:
             accounts_list = _normalize_accounts(existing.get('accounts_json'))
         else:
-            accounts_list = DEFAULT_ACCOUNTS_LIST
+            accounts_list = _get_previous_month_accounts(month_key, branch_id_val=branch_id)
 
         if existing:
             execute("""
