@@ -252,6 +252,8 @@ class ProvinceLabelStationTests(unittest.TestCase):
         self._login_as(role='label_printer', branch_id=None)
 
         def fake_query_all(sql, params=()):
+            if 'FROM delivery_services' in sql:
+                return [{'id': 1, 'name': 'Virak Buntham', 'code': 'VET'}]
             if 'FROM sales_order_lines' in sql:
                 return [{
                     'id': 1,
@@ -277,6 +279,43 @@ class ProvinceLabelStationTests(unittest.TestCase):
             self.assertTrue(data['success'])
             self.assertEqual(len(data['lines']), 1)
             self.assertEqual(data['lines'][0]['product_sku'], 'N3500G-CN')
+
+    def test_auto_detect_carrier_from_bill_keywords(self):
+        from routes.sales_orders import _detect_carrier_from_order
+        services = [
+            {'id': 1, 'name': 'Virak Buntham', 'code': 'VET'},
+            {'id': 2, 'name': 'Capitol', 'code': 'CAPITOL'},
+            {'id': 3, 'name': 'J&T Express', 'code': 'JT'},
+            {'id': 4, 'name': 'Taxi (ឡានឈ្នួល)', 'code': 'TAXI'},
+            {'id': 5, 'name': 'KEX Express', 'code': 'KEX'},
+            {'id': 6, 'name': 'Cambodia Post', 'code': 'POST'},
+            {'id': 8, 'name': 'ZTO Express', 'code': ''},
+            {'id': 9, 'name': 'Synata', 'code': ''},
+        ]
+        self.assertEqual(
+            _detect_carrier_from_order({}, [{'product_sku': 'SYNATA', 'product_name': 'SYNATA/ស៊ីណាតា Express'}], services),
+            'Synata'
+        )
+        self.assertEqual(
+            _detect_carrier_from_order({}, [{'product_sku': 'VET', 'product_name': 'VET/វីវៈប៊ុនថាំ Virak Buntham'}], services),
+            'Virak Buntham'
+        )
+        self.assertEqual(
+            _detect_carrier_from_order({}, [{'product_sku': 'SKU-0134', 'product_name': 'J&T\u200b\u200b Express'}], services),
+            'J&T Express'
+        )
+        self.assertEqual(
+            _detect_carrier_from_order({}, [{'product_sku': 'Capitol', 'product_name': 'Capitol/កាពីតូល'}], services),
+            'Capitol'
+        )
+        self.assertEqual(
+            _detect_carrier_from_order({}, [{'product_sku': 'SKU-0127', 'product_name': 'ZTO'}], services),
+            'ZTO Express'
+        )
+        self.assertEqual(
+            _detect_carrier_from_order({'customer_address': 'បឹងឈូកបាត់ដំបងតាមឡានធំ'}, [], services),
+            'Taxi (ឡានឈ្នួល)'
+        )
 
     def test_label_printer_allowed_on_label_print_and_update_shipping(self):
         self._login_as(role='label_printer', branch_id=None)

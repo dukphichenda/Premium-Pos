@@ -4394,7 +4394,7 @@ def print_invoice(id):
                 execute("INSERT INTO delivery_services (name, code, phone) VALUES (%s, %s, %s) ON CONFLICT (name) DO NOTHING;", (name, code, phone))
             delivery_services = query_all("SELECT * FROM delivery_services WHERE is_active = TRUE ORDER BY id ASC")
 
-        selected_carrier = request.args.get('carrier') or order.get('carrier') or (delivery_services[0]['name'] if delivery_services else 'Virak Buntham')
+        selected_carrier = request.args.get('carrier') or order.get('carrier') or _detect_carrier_from_order(order, lines, delivery_services) or (delivery_services[0]['name'] if delivery_services else 'Virak Buntham')
         package_count = max(1, int(request.args.get('packages') or order.get('package_count') or 1))
         delivery_notes = request.args.get('notes') or order.get('delivery_notes') or ''
 
@@ -5627,6 +5627,91 @@ def _ensure_delivery_services():
     return [dict(s) for s in services]
 
 
+def _detect_carrier_from_order(order, lines, delivery_services):
+    """
+    Auto-detects the delivery carrier from order line items (highest priority)
+    or order remarks / delivery notes / address using English + Khmer keywords
+    plus dynamic matching against active delivery_services names and codes.
+    """
+    if not delivery_services:
+        return ''
+
+    def _clean_text(val):
+        s = str(val or '')
+        # Remove zero-width spaces / invisible joiners often present in Khmer text
+        s = re.sub(r'[\u200b\u200c\u200d\ufeff]', '', s)
+        return s.lower()
+
+    # Built-in multilingual keyword aliases mapped to canonical service name substrings
+    alias_rules = [
+        ('synata', ['synata', 'ស៊ីណាតា', 'សីណាតា', 'ស៊ុីណាតា']),
+        ('virak buntham', ['virak', 'buntham', 'វីរៈប៊ុនថាំ', 'វីវៈប៊ុនថាំ', 'វីរៈ', 'វីវៈ', 'ប៊ុនថាំ', 'vet']),
+        ('capitol', ['capitol', 'កាពីតូល', 'កាពិទូល']),
+        ('j&t', ['j&t', 'j & t', 'jnt', 'jt express', 'ជេអិនធី']),
+        ('zto', ['zto', 'ហ្សិតធីអូ']),
+        ('kex', ['kex', 'kerry', 'ខេរី']),
+        ('cambodia post', ['cambodia post', 'ប្រៃសណីយ៍']),
+        ('taxi', ['taxi', 'ឡានឈ្នួល', 'តាក់ស៊ី', 'ឡានតាក់ស៊ី', 'ឡានខេត្ត', 'តាមឡាន']),
+    ]
+
+    def _find_service_by_hint(hint):
+        h = hint.lower()
+        for svc in delivery_services:
+            if h in _clean_text(svc.get('name')):
+                return svc['name']
+        return None
+
+    def _match_in_text(text):
+        if not text:
+            return None
+        # 1. Exact/keyword alias rules
+        for svc_hint, keywords in alias_rules:
+            svc_name = _find_service_by_hint(svc_hint)
+            if not svc_name:
+                continue
+            for kw in keywords:
+                if kw.isascii() and len(kw) <= 3 and kw.isalnum():
+                    # Short ASCII codes (vet, zto, kex, jnt) match on word/slash/hyphen boundaries
+                    if re.search(rf'(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])', text):
+                        return svc_name
+                else:
+                    if kw in text:
+                        return svc_name
+
+        # 2. Dynamic match against any user-added delivery_services name or code
+        for svc in delivery_services:
+            sname = (svc.get('name') or '').strip()
+            sname_clean = _clean_text(sname)
+            if len(sname_clean) >= 3 and sname_clean in text:
+                return sname
+            # Also match base word before parenthesis/express (e.g. "Larryta Express" -> "larryta")
+            base_word = re.sub(r'\s*\(.*?\)\s*', ' ', sname_clean).replace('express', '').strip()
+            if len(base_word) >= 4 and base_word in text:
+                return sname
+            scode = _clean_text(svc.get('code')).strip()
+            if len(scode) >= 2 and re.search(rf'(?<![a-z0-9]){re.escape(scode)}(?![a-z0-9])', text):
+                return sname
+        return None
+
+    # Priority 1: Scan line items (product name, SKU, description)
+    line_blob = ' '.join(
+        f"{ln.get('product_sku') or ''} {ln.get('product_name') or ''} {ln.get('description') or ''}"
+        for ln in (lines or [])
+    )
+    matched = _match_in_text(_clean_text(line_blob))
+    if matched:
+        return matched
+
+    # Priority 2: Scan order remarks/notes, delivery_notes, and customer_address
+    meta_blob = ' '.join([
+        str(order.get('notes') or order.get('remarks') or ''),
+        str(order.get('delivery_notes') or ''),
+        str(order.get('customer_address') or ''),
+        str(order.get('destination_province') or '')
+    ])
+    return _match_in_text(_clean_text(meta_blob)) or ''
+
+
 @sales_orders_bp.route('/delivery-labels', methods=['GET'])
 def province_label_station():
     """Dedicated simplified workspace for searching branch orders, checking items, and printing 80x100mm province delivery labels."""
@@ -5944,6 +6029,9 @@ def api_delivery_label_order_detail(id):
     od_str = od.strftime('%Y-%m-%d') if hasattr(od, 'strftime') else str(od or '')
     od_disp = od.strftime('%d-%b-%Y') if hasattr(od, 'strftime') else od_str
 
+    delivery_services = _ensure_delivery_services()
+    detected_carrier = _detect_carrier_from_order(order, lines, delivery_services)
+
     order_payload = {
         'id': order['id'],
         'order_number': order.get('order_number') or '',
@@ -5962,6 +6050,7 @@ def api_delivery_label_order_detail(id):
         'customer_address': order.get('customer_address') or '',
         'destination_province': order.get('destination_province') or '',
         'carrier': order.get('carrier') or '',
+        'detected_carrier': detected_carrier,
         'package_count': max(1, int(order.get('package_count') or 1)),
         'delivery_notes': order.get('delivery_notes') or '',
         'cod_amount': float(order.get('cod_amount') or 0.0),

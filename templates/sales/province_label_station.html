@@ -2105,6 +2105,7 @@
                     <div class="form-block">
                         <div class="form-label-row">
                             <span class="form-label">DELIVERY CARRIER / ក្រុមហ៊ុនដឹកជញ្ជូន</span>
+                            <span id="autoCarrierBadge" style="display:none; font-size:10.5px; font-weight:800; color:#0F766E; background:#CCFBF1; padding:1px 7px; border-radius:999px;">✨ Auto-detected</span>
                         </div>
                         <div class="carrier-grid" id="carrierGrid"></div>
                     </div>
@@ -2588,6 +2589,8 @@
 
     function selectCarrier(name) {
         state.selectedCarrier = name;
+        const autoBadge = document.getElementById('autoCarrierBadge');
+        if (autoBadge) autoBadge.style.display = 'none';
         renderCarrierButtons();
         updateLivePreview();
     }
@@ -2652,7 +2655,9 @@
                 const thumb = ln.product_image_url
                     ? `<img src="${escapeHtml(ln.product_image_url)}" class="item-thumb" alt="" onerror="this.outerHTML='<div class=item-thumb-placeholder>📦</div>'">`
                     : `<div class="item-thumb-placeholder">📦</div>`;
-                const subText = [ln.product_sku, (ln.description && ln.description !== ln.product_name ? ln.description : '')].filter(Boolean).join(' • ');
+                const rawDesc = (ln.description || '').trim();
+                const cleanDesc = (rawDesc && rawDesc.toLowerCase() !== 'null' && rawDesc.toLowerCase() !== 'none' && rawDesc !== ln.product_name) ? rawDesc : '';
+                const subText = [ln.product_sku, cleanDesc].filter(Boolean).join(' • ');
                 return `
                     <tr id="itemRow-${idx}">
                         <td style="text-align:center;">
@@ -2675,8 +2680,14 @@
         }
         updatePackedProgress();
 
-        // Populate Sticker Form (Default Product Cost = $30.00 when not already saved)
-        state.selectedCarrier = o.carrier || (deliveryServices.length ? deliveryServices[0].name : 'Virak Buntham');
+        // Populate Sticker Form (Prefer saved carrier -> auto-detected carrier from bill keywords -> default first carrier)
+        const isAutoDetected = (!o.carrier && !!o.detected_carrier);
+        state.selectedCarrier = o.carrier || o.detected_carrier || (deliveryServices.length ? deliveryServices[0].name : 'Virak Buntham');
+        const autoBadge = document.getElementById('autoCarrierBadge');
+        if (autoBadge) {
+            autoBadge.style.display = isAutoDetected ? 'inline-flex' : 'none';
+            if (isAutoDetected) autoBadge.textContent = `✨ Auto: ${o.detected_carrier}`;
+        }
         renderCarrierButtons();
 
         const cases = Math.max(1, parseInt(o.package_count || 1, 10));
