@@ -11,6 +11,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -213,20 +215,34 @@ private class ModernSheetDialogBuilder(private val ctx: Context) :
             setPadding(20.dp(), 12.dp(), 20.dp(), if (needsNativeButtons) 8.dp() else 22.dp())
         }
 
-        // Top drag handle bar
+        var createdDialog: AlertDialog? = null
+
+        // Swipe-down-to-dismiss touch zone covering the top drag handle + header bar
+        val dragZone = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        // Top drag handle bar (generous touch target for smooth swipe-down)
+        val handleWrap = FrameLayout(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            setPadding(0, 2.dp(), 0, 14.dp())
+        }
         val handle = View(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(42.dp(), 4.dp()).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = 14.dp()
-            }
+            layoutParams = FrameLayout.LayoutParams(42.dp(), 4.dp(), Gravity.CENTER_HORIZONTAL)
             background = GradientDrawable().apply {
                 cornerRadius = 999f
                 setColor(handleColor)
             }
         }
-        root.addView(handle)
-
-        var createdDialog: AlertDialog? = null
+        handleWrap.addView(handle)
+        dragZone.addView(handleWrap)
 
         val isHeaderNeutralAction = !neuText.isNullOrBlank() &&
             (neuText.toString().contains("reset", ignoreCase = true) ||
@@ -289,8 +305,65 @@ private class ModernSheetDialogBuilder(private val ctx: Context) :
                 }
             }
             headerRow.addView(btnClose)
-            root.addView(headerRow)
+            dragZone.addView(headerRow)
         }
+
+        // Attach smooth swipe-down-to-dismiss gesture on dragZone
+        var downRawY = 0f
+        var dragging = false
+        var vt: VelocityTracker? = null
+        val dismissThresholdPx = 85.dp().toFloat()
+        dragZone.setOnTouchListener { _, ev ->
+            val d = createdDialog ?: return@setOnTouchListener false
+            val targetView = d.window?.decorView ?: root
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawY = ev.rawY
+                    dragging = false
+                    vt?.recycle()
+                    vt = VelocityTracker.obtain().apply { addMovement(ev) }
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    vt?.addMovement(ev)
+                    val dy = (ev.rawY - downRawY).coerceAtLeast(0f)
+                    if (dy > 6f) dragging = true
+                    if (dragging) {
+                        targetView.translationY = dy
+                        targetView.alpha = (1f - (dy / 900f)).coerceIn(0.65f, 1f)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    vt?.addMovement(ev)
+                    vt?.computeCurrentVelocity(1000)
+                    val velY = vt?.yVelocity ?: 0f
+                    vt?.recycle()
+                    vt = null
+                    val dy = (ev.rawY - downRawY).coerceAtLeast(0f)
+                    if (dragging && (dy >= dismissThresholdPx || velY >= 900f)) {
+                        targetView.animate()
+                            .translationY((targetView.height.takeIf { it > 0 } ?: 600).toFloat())
+                            .alpha(0f)
+                            .setDuration(180L)
+                            .withEndAction {
+                                if (d.isShowing) d.dismiss()
+                            }
+                            .start()
+                    } else if (dragging) {
+                        targetView.animate()
+                            .translationY(0f)
+                            .alpha(1f)
+                            .setDuration(180L)
+                            .start()
+                    }
+                    dragging = false
+                    true
+                }
+                else -> false
+            }
+        }
+        root.addView(dragZone)
 
         // Optional Message
         if (!sheetMessage.isNullOrBlank()) {

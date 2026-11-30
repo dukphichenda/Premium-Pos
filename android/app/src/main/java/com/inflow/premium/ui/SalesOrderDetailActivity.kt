@@ -5,6 +5,7 @@ import android.app.DatePickerDialog
 import android.app.Dialog
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
@@ -14,7 +15,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.PopupMenu
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -235,6 +239,8 @@ class SalesOrderDetailActivity : AppCompatActivity() {
         paymentStatus = "UNPAID"
         isPaid = false
         orderDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        deliveryMan = ""
+        binding.etDeliveryFee.setText("0")
         printUrl = ""
         labelPrintUrl = ""
         telegramUrl = ""
@@ -829,83 +835,266 @@ class SalesOrderDetailActivity : AppCompatActivity() {
     }
 
     private fun openProductPicker() {
-        val dlg = Dialog(this)
-        val pb = DialogPickerBinding.inflate(layoutInflater)
-        dlg.setContentView(pb.root)
-        dlg.setCancelable(false)
-        dlg.setCanceledOnTouchOutside(false)
-        dlg.setOnKeyListener { d, keyCode, event ->
-            if (event.action == KeyEvent.ACTION_UP &&
-                (keyCode == KeyEvent.KEYCODE_ESCAPE || keyCode == KeyEvent.KEYCODE_BACK)
-            ) {
-                d.dismiss()
-                true
-            } else {
-                false
+        val dp = resources.displayMetrics.density
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((2 * dp).toInt(), 0, (2 * dp).toInt(), 0)
+        }
+        val etSearch = EditText(this).apply {
+            hint = "Search SKU, product name, or barcode..."
+            isSingleLine = true
+            setBackgroundResource(R.drawable.bg_search_box_clean)
+            setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_primary))
+            setHintTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_muted))
+            textSize = 13.5f
+        }
+        val tvHint = TextView(this).apply {
+            text = "Tap photo to preview image • Tap product to add to SO"
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_secondary))
+            textSize = 11.5f
+            setPadding((2 * dp).toInt(), (6 * dp).toInt(), (2 * dp).toInt(), (8 * dp).toInt())
+        }
+        val progress = android.widget.ProgressBar(this).apply {
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt()).apply {
+                gravity = android.view.Gravity.CENTER_HORIZONTAL
+                bottomMargin = (6 * dp).toInt()
             }
         }
-        dlg.window?.setLayout(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        dlg.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-
-        pb.tvPickerTitle.text = "Add Product (Read-Only Catalog)"
-        pb.btnPickerQuickAdd.visibility = View.GONE
-        pb.etPickerSearch.hint = "Search SKU or product name..."
-
-        val products = mutableListOf<ProductItem>()
-        val pickerAdapter = PickerAdapter { pos ->
-            addOrIncrementProduct(products[pos])
-            dlg.dismiss()
+        val resultsScroll = androidx.core.widget.NestedScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (350 * dp).toInt()
+            )
         }
-        pb.rvPicker.layoutManager = LinearLayoutManager(this)
-        pb.rvPicker.adapter = pickerAdapter
+        val resultsList = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        resultsScroll.addView(resultsList)
+        root.addView(etSearch)
+        root.addView(tvHint)
+        root.addView(progress)
+        root.addView(resultsScroll)
 
-        pb.btnPickerClose.setOnClickListener { dlg.dismiss() }
+        val dlg = LiquidGlassDialog.builder(this)
+            .setTitle("Add Products to SO")
+            .setView(root)
+            .setPositiveButton("Done") { d, _ -> d.dismiss() }
+            .create()
+        attachEscClose(dlg)
 
         var job: Job? = null
         fun runSearch(q: String) {
             job?.cancel()
             job = uiScope.launch {
-                pb.progressPicker.visibility = View.VISIBLE
+                if (q.isNotEmpty()) delay(220)
+                progress.visibility = View.VISIBLE
                 try {
                     val res = api.searchProducts(q, pricingSchemeId, locationId)
-                    products.clear()
-                    products.addAll(res)
-                    pickerAdapter.setItems(res.map {
-                        val packInfo = if (it.salesUom.isNotBlank() && !it.salesUom.equals(it.uom, ignoreCase = true) && it.salesUomRatioStd > 1.0) {
-                            " (1 ${it.salesUom}=${formatNumber(it.salesUomRatioStd, 0)})"
-                        } else ""
-                        Triple(
-                            "${it.sku} • ${it.name}",
-                            "UOM: ${it.uom}$packInfo • Stock: ${formatNumber(it.stockAvailable, 2)}",
-                            String.format(Locale.US, "$%.4f", it.pricePerPcs)
-                        )
-                    })
+                    resultsList.removeAllViews()
+                    if (res.isEmpty()) {
+                        resultsList.addView(TextView(this@SalesOrderDetailActivity).apply {
+                            text = "No products found"
+                            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_secondary))
+                            setPadding((8 * dp).toInt(), (20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt())
+                        })
+                    } else {
+                        for (p in res) {
+                            resultsList.addView(buildSoProductPickCard(p))
+                        }
+                    }
                 } catch (e: Exception) {
                     Toast.makeText(this@SalesOrderDetailActivity, e.message ?: "Product lookup failed", Toast.LENGTH_SHORT).show()
                 } finally {
-                    pb.progressPicker.visibility = View.GONE
+                    progress.visibility = View.GONE
                 }
             }
         }
 
-        pb.etPickerSearch.addTextChangedListener(object : TextWatcher {
+        etSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
-                val q = s?.toString()?.trim().orEmpty()
-                job?.cancel()
-                job = uiScope.launch {
-                    delay(280)
-                    runSearch(q)
-                }
+                runSearch(s?.toString()?.trim().orEmpty())
             }
         })
 
-        runSearch("")
         dlg.show()
+        runSearch("")
+    }
+
+    private fun buildSoProductPickCard(p: ProductItem): View {
+        val dp = resources.displayMetrics.density
+        val card = com.google.android.material.card.MaterialCardView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (8 * dp).toInt() }
+            radius = 14 * dp
+            cardElevation = 0f
+            strokeWidth = (1 * dp).toInt()
+            strokeColor = ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.surface_stroke)
+            setCardBackgroundColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.surface_card))
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding((10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt())
+        }
+
+        // Product thumbnail with tap-to-preview full image
+        val thumbFrame = android.widget.FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt()).apply {
+                marginEnd = (10 * dp).toInt()
+            }
+            setBackgroundResource(R.drawable.bg_product_thumb)
+            isClickable = true
+            isFocusable = true
+        }
+        val ivFallback = android.widget.ImageView(this).apply {
+            layoutParams = android.widget.FrameLayout.LayoutParams((22 * dp).toInt(), (22 * dp).toInt(), android.view.Gravity.CENTER)
+            setImageResource(R.drawable.ic_nav_product)
+            imageTintList = ColorStateList.valueOf(Color.parseColor("#94A3B8"))
+        }
+        val ivThumb = android.widget.ImageView(this).apply {
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            visibility = View.GONE
+        }
+        thumbFrame.addView(ivFallback)
+        thumbFrame.addView(ivThumb)
+        ImageLoader.load(uiScope, session.baseUrl, p.imageUrl, ivThumb, ivFallback)
+        thumbFrame.setOnClickListener {
+            showProductImagePreviewDialog(p)
+        }
+
+        val infoCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        infoCol.addView(TextView(this).apply {
+            text = p.name.ifBlank { p.sku }
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_primary))
+            textSize = 13f
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        })
+        val kitTag = if (p.isKit) "🧩 KIT • " else ""
+        val pcsPrice = p.schemePricesPcs[pricingSchemeId.toString()] ?: p.pricePerPcs
+        infoCol.addView(TextView(this).apply {
+            text = "$kitTag${p.sku} • Avail: ${formatNumber(p.stockAvailable, 2)} ${p.uom}"
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_secondary))
+            textSize = 11f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        infoCol.addView(TextView(this).apply {
+            text = String.format(Locale.US, "$%.4f / %s", pcsPrice, p.uom)
+            setTextColor(Color.parseColor("#0A6C62"))
+            textSize = 11.5f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        })
+
+        val badge = TextView(this).apply {
+            setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
+            textSize = 11.5f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setBackgroundResource(R.drawable.bg_pill_teal_solid)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = (8 * dp).toInt() }
+        }
+
+        fun syncBadge() {
+            val totalQty = lines.filter { it.productId == p.id && p.id > 0 }.sumOf { it.quantity }
+            if (totalQty > 0.0) {
+                badge.text = "✓ ${formatNumber(totalQty, 2)}"
+                badge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#059669"))
+                badge.setTextColor(Color.WHITE)
+                card.strokeColor = Color.parseColor("#0A6C62")
+            } else {
+                badge.text = "+ Add"
+                badge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#0A6C62"))
+                badge.setTextColor(Color.WHITE)
+                card.strokeColor = ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.surface_stroke)
+            }
+        }
+        syncBadge()
+
+        row.addView(thumbFrame)
+        row.addView(infoCol)
+        row.addView(badge)
+        card.addView(row)
+        card.setOnClickListener {
+            addOrIncrementProduct(p)
+            syncBadge()
+            Toast.makeText(this, "Added ${p.sku}", Toast.LENGTH_SHORT).show()
+        }
+        return card
+    }
+
+    private fun showProductImagePreviewDialog(p: ProductItem) {
+        val dp = resources.displayMetrics.density
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            setPadding(0, (4 * dp).toInt(), 0, (4 * dp).toInt())
+        }
+        val frame = android.widget.FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (260 * dp).toInt()
+            ).apply { bottomMargin = (10 * dp).toInt() }
+            setBackgroundResource(R.drawable.bg_product_thumb)
+        }
+        val tvEmpty = TextView(this).apply {
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.CENTER
+            )
+            text = if (p.imageUrl.isBlank()) "No product image available" else "Loading image..."
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_secondary))
+            textSize = 13f
+        }
+        val ivFull = android.widget.ImageView(this).apply {
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt())
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            visibility = View.GONE
+        }
+        frame.addView(tvEmpty)
+        frame.addView(ivFull)
+        ImageLoader.load(uiScope, session.baseUrl, p.imageUrl, ivFull, tvEmpty)
+        box.addView(frame)
+
+        val pcsPrice = p.schemePricesPcs[pricingSchemeId.toString()] ?: p.pricePerPcs
+        box.addView(TextView(this).apply {
+            text = "${p.sku}  •  Avail: ${formatNumber(p.stockAvailable, 2)} ${p.uom}  •  $${String.format(Locale.US, "%.4f", pcsPrice)}/${p.uom}"
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_secondary))
+            textSize = 12f
+            gravity = android.view.Gravity.CENTER
+        })
+
+        LiquidGlassDialog.builder(this)
+            .setTitle(p.name.ifBlank { p.sku })
+            .setView(box)
+            .setPositiveButton("Add to SO") { d, _ ->
+                addOrIncrementProduct(p)
+                Toast.makeText(this, "Added ${p.sku}", Toast.LENGTH_SHORT).show()
+                d.dismiss()
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun addOrIncrementProduct(p: ProductItem) {

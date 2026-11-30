@@ -7,6 +7,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
@@ -92,9 +93,12 @@ object EdgeToEdgeHelper {
                 WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
             )
             val navBars = windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            val imeInsets = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
 
             val topInset = sysBars.top
             val bottomInset = navBars.bottom
+            val imeBottom = imeInsets.bottom
+            val isImeVisible = imeBottom > 0
             lastTopInset = topInset
 
             topContentView?.setPadding(
@@ -104,14 +108,18 @@ object EdgeToEdgeHelper {
                 topContentView.paddingBottom
             )
 
-            bottomNavContainer?.setPadding(
-                bottomNavContainer.paddingLeft,
-                bottomNavContainer.paddingTop,
-                bottomNavContainer.paddingRight,
-                (bottomInset * 0.85f).toInt() + dp(12)
-            )
+            bottomNavContainer?.let { dock ->
+                dock.visibility = if (isImeVisible) View.GONE else View.VISIBLE
+                dock.setPadding(
+                    dock.paddingLeft,
+                    dock.paddingTop,
+                    dock.paddingRight,
+                    (bottomInset * 0.85f).toInt() + dp(12)
+                )
+            }
 
             bottomScrimView?.let { v ->
+                v.visibility = if (isImeVisible) View.GONE else View.VISIBLE
                 val lp = v.layoutParams
                 val targetH = bottomInset + dp(104)
                 if (lp.height != targetH) {
@@ -120,12 +128,22 @@ object EdgeToEdgeHelper {
                 }
             }
 
+            val targetScrollBottom = max(bottomInset + dp(extraBottomScrollDp), imeBottom + dp(28))
             scrollableView?.setPadding(
                 scrollableView.paddingLeft,
                 if (topContentView == null) topInset + dp(extraTopDp) else scrollableView.paddingTop,
                 scrollableView.paddingRight,
-                bottomInset + dp(extraBottomScrollDp)
+                targetScrollBottom
             )
+            if (isImeVisible) {
+                scrollableView?.post {
+                    val focused = activity.currentFocus
+                    if (focused != null) {
+                        val rect = Rect(0, 0, focused.width, focused.height + dp(28))
+                        focused.requestRectangleOnScreen(rect, false)
+                    }
+                }
+            }
 
             syncFloatingTopMetrics(topInset)
 
