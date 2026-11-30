@@ -4418,6 +4418,10 @@ def print_invoice(id):
         override_sender = (request.args.get('sender') or request.args.get('sender_phone') or '').strip()
         sender_phone = override_sender if override_sender else '010 26 47 31'
 
+        label_style = (request.args.get('style') or 'standard').strip().lower()
+        if label_style not in ('standard', 'simple'):
+            label_style = 'standard'
+
         return render_template('sales/delivery_label_print.html',
                                order=order,
                                lines=lines,
@@ -4428,7 +4432,8 @@ def print_invoice(id):
                                selected_carrier=selected_carrier,
                                package_count=package_count,
                                delivery_notes=delivery_notes,
-                               product_cost=product_cost)
+                               product_cost=product_cost,
+                               label_style=label_style)
 
     return render_template('sales/invoice_print.html',
                            order=order,

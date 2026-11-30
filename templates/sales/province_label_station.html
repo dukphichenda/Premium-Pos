@@ -1376,6 +1376,107 @@
             color: #000000;
         }
 
+        /* Simple Label Style (100% Exact Match to delivery_label_print.html) */
+        .label-frame.simple-frame {
+            padding: 3mm 2.5mm;
+            justify-content: space-between;
+            gap: 2.5mm;
+        }
+        .simple-block {
+            border: 2.2px solid #000000;
+            background: #FFFFFF;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            overflow: hidden;
+        }
+        .simple-block-receiver { flex: 1.25; }
+        .simple-block-phone { flex: 1; }
+        .simple-block-case { flex: 0.95; }
+        .simple-head {
+            width: 100%;
+            background: #000000;
+            color: #FFFFFF;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 2.5px 4px;
+            text-transform: uppercase;
+            letter-spacing: normal !important;
+            line-height: 1.2;
+        }
+        .simple-body {
+            flex: 1;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px 6px;
+        }
+        .simple-receiver-name {
+            font-size: 21px;
+            font-weight: 900;
+            line-height: 1.2;
+            color: #000000;
+            word-break: break-word;
+        }
+        .simple-phone-box {
+            border: 2px dashed #000000;
+            padding: 5px 10px;
+            font-size: 22px;
+            font-weight: 900;
+            line-height: 1.05;
+            color: #000000;
+            font-family: 'JetBrains Mono', 'Kantumruy Pro', 'Khmer OS Content', Arial, sans-serif;
+            white-space: nowrap;
+        }
+        .simple-case-val {
+            font-size: 30px;
+            font-weight: 900;
+            line-height: 1;
+            color: #000000;
+            font-family: 'JetBrains Mono', sans-serif;
+        }
+
+        /* Label Style Switcher */
+        .style-switch-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+        .style-opt-btn {
+            padding: 7px 9px;
+            border-radius: 8px;
+            border: 1.5px solid var(--border-strong);
+            background: #F8FAFC;
+            color: #334155;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.14s ease;
+            font-family: inherit;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1px;
+        }
+        .style-opt-btn small {
+            font-size: 9.5px;
+            font-weight: 600;
+            opacity: 0.8;
+        }
+        .style-opt-btn:hover {
+            border-color: var(--teal);
+        }
+        .style-opt-btn.active {
+            background: #0F172A;
+            border-color: #0F172A;
+            color: #FFFFFF;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+        }
+
         /* Sticky Print Actions Footer */
         .sticker-footer {
             padding: 10px 14px 12px;
@@ -1733,6 +1834,23 @@
                     <button type="button" class="add-carrier-link" onclick="openAddCarrierModal()">+ Add Carrier</button>
                 </div>
                 <div class="info-card-body">
+                    <!-- Label Style Selector -->
+                    <div class="form-block">
+                        <div class="form-label-row">
+                            <span class="form-label">🎨 LABEL STYLE / ទម្រង់ឡាបែល</span>
+                        </div>
+                        <div class="style-switch-row">
+                            <button type="button" class="style-opt-btn active" data-style="standard" onclick="setLabelStyle('standard', this)">
+                                <span>📋 Standard (Default)</span>
+                                <small>Full delivery info</small>
+                            </button>
+                            <button type="button" class="style-opt-btn" data-style="simple" onclick="setLabelStyle('simple', this)">
+                                <span>✨ Simple</span>
+                                <small>Name • Phone • Case</small>
+                            </button>
+                        </div>
+                    </div>
+
                     <!-- Carrier -->
                     <div class="form-block">
                         <div class="form-label-row">
@@ -1836,7 +1954,8 @@
                 </div>
                 <div class="thermal-stage">
                     <div class="label-page">
-                        <div class="label-frame">
+                        <!-- STANDARD STYLE (Default) -->
+                        <div class="label-frame" id="standardLabelFrame">
                             <!-- 1. CARRIER HEADER -->
                             <div class="carrier-header" id="prevCarrier">★ Virak Buntham ★</div>
 
@@ -1894,6 +2013,28 @@
                                     <span class="caution-km">⚠ ទំនិញប្រយ័ត្នបែក</span> / <span class="caution-en">FRAGILE - HANDLE WITH CARE ⚠</span>
                                 </div>
                                 <div class="notes-text" id="prevBottomNotes" style="display: none;"></div>
+                            </div>
+                        </div>
+
+                        <!-- SIMPLE STYLE (Receiver Name, Phone Number, Number of Cases Only) -->
+                        <div class="label-frame simple-frame" id="simpleLabelFrame" style="display: none;">
+                            <div class="simple-block simple-block-receiver">
+                                <div class="simple-head">អ្នកទទួល / RECEIVER</div>
+                                <div class="simple-body">
+                                    <div class="simple-receiver-name" id="prevSimpleCustomer">អតិថិជន (Customer)</div>
+                                </div>
+                            </div>
+                            <div class="simple-block simple-block-phone">
+                                <div class="simple-head">លេខទូរស័ព្ទ / PHONE NUMBER</div>
+                                <div class="simple-body">
+                                    <div class="simple-phone-box" id="prevSimplePhone">📞 គ្មានលេខទូរស័ព្ទ</div>
+                                </div>
+                            </div>
+                            <div class="simple-block simple-block-case">
+                                <div class="simple-head">កេសទី / CASE</div>
+                                <div class="simple-body">
+                                    <div class="simple-case-val" id="prevSimpleCases">1 / 1</div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1959,6 +2100,7 @@
         selectedOrder: null,
         selectedLines: [],
         selectedCarrier: deliveryServices.length ? deliveryServices[0].name : 'Virak Buntham',
+        labelStyle: 'standard',
         printedOrderIds: new Set()
     };
 
@@ -2351,6 +2493,18 @@
         updateLivePreview();
     }
 
+    function setLabelStyle(styleVal, btn) {
+        state.labelStyle = (styleVal === 'simple') ? 'simple' : 'standard';
+        document.querySelectorAll('.style-opt-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.style === state.labelStyle);
+        });
+        const stdFrame = document.getElementById('standardLabelFrame');
+        const smpFrame = document.getElementById('simpleLabelFrame');
+        if (stdFrame) stdFrame.style.display = (state.labelStyle === 'standard') ? 'flex' : 'none';
+        if (smpFrame) smpFrame.style.display = (state.labelStyle === 'simple') ? 'flex' : 'none';
+        updateLivePreview();
+    }
+
     function resetSenderPhone() {
         const inp = document.getElementById('inputSenderPhone');
         if (inp) inp.value = DEFAULT_SENDER_PHONE;
@@ -2405,6 +2559,14 @@
         document.getElementById('prevCost').textContent = fmtMoney(cost);
         const prevSender = document.getElementById('prevSenderPhone');
         if (prevSender) prevSender.textContent = '☎ ' + senderPhone;
+
+        // Sync Simple Style preview identically
+        const prevSimpleCust = document.getElementById('prevSimpleCustomer');
+        const prevSimplePhone = document.getElementById('prevSimplePhone');
+        const prevSimpleCases = document.getElementById('prevSimpleCases');
+        if (prevSimpleCust) prevSimpleCust.textContent = o.customer_name || 'អតិថិជន (Customer)';
+        if (prevSimplePhone) prevSimplePhone.textContent = '📞 ' + receiverPhone;
+        if (prevSimpleCases) prevSimpleCases.textContent = `1 / ${cases}`;
     }
 
     function getShippingPayload() {
@@ -2493,6 +2655,7 @@
 
         const qs = new URLSearchParams({
             type: 'label',
+            style: state.labelStyle || 'standard',
             carrier: payload.carrier,
             packages: String(payload.package_count),
             notes: payload.delivery_notes,

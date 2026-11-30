@@ -387,6 +387,75 @@
             margin-top: 1px;
         }
 
+        /* Simple Label Style (Receiver Name, Phone, Case Count Only) */
+        .label-frame.simple-frame {
+            padding: 3mm 2.5mm;
+            justify-content: space-between;
+            gap: 2.5mm;
+        }
+        .simple-block {
+            border: 2.2px solid #000000;
+            background: #FFFFFF;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            overflow: hidden;
+        }
+        .simple-block-receiver {
+            flex: 1.25;
+        }
+        .simple-block-phone {
+            flex: 1;
+        }
+        .simple-block-case {
+            flex: 0.95;
+        }
+        .simple-head {
+            width: 100%;
+            background: #000000;
+            color: #FFFFFF;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 2.5px 4px;
+            text-transform: uppercase;
+            letter-spacing: normal !important;
+            line-height: 1.2;
+        }
+        .simple-body {
+            flex: 1;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px 6px;
+        }
+        .simple-receiver-name {
+            font-size: 21px;
+            font-weight: 900;
+            line-height: 1.2;
+            color: #000000;
+            word-break: break-word;
+        }
+        .simple-phone-box {
+            border: 2px dashed #000000;
+            padding: 5px 10px;
+            font-size: 22px;
+            font-weight: 900;
+            line-height: 1.05;
+            color: #000000;
+            font-family: 'JetBrains Mono', 'Kantumruy Pro', 'Khmer OS Content', Arial, sans-serif;
+            white-space: nowrap;
+        }
+        .simple-case-val {
+            font-size: 30px;
+            font-weight: 900;
+            line-height: 1;
+            color: #000000;
+            font-family: 'JetBrains Mono', sans-serif;
+        }
+
         /* Print Media Styles */
         @media print {
             body {
@@ -466,6 +535,13 @@
     <header class="no-print-toolbar">
         <div class="toolbar-group">
             <span style="font-weight: 800; color: #38BDF8; font-size: 13.5px;">🏷️ LABEL (80x100mm)</span>
+
+            <!-- Label Style Selector -->
+            <label style="font-size: 11.5px; color: #94A3B8; margin-left: 6px;">Style:</label>
+            <select id="labelStyleSelect" class="tb-select" onchange="onLabelStyleChange()" style="font-weight: 700;">
+                <option value="standard" {% if label_style != 'simple' %}selected{% endif %}>Standard (Default)</option>
+                <option value="simple" {% if label_style == 'simple' %}selected{% endif %}>Simple (Name, Phone, Case)</option>
+            </select>
             
             <!-- Delivery Service Selector -->
             <label style="font-size: 11.5px; color: #94A3B8; margin-left: 6px;">Carrier:</label>
@@ -523,6 +599,28 @@
     <main class="preview-workspace" id="labelsWorkspace">
         {% for c_num in range(1, package_count + 1) %}
         <div class="label-page" data-case-index="{{ c_num }}">
+            {% if label_style == 'simple' %}
+            <div class="label-frame simple-frame">
+                <div class="simple-block simple-block-receiver">
+                    <div class="simple-head">អ្នកទទួល / RECEIVER</div>
+                    <div class="simple-body">
+                        <div class="simple-receiver-name">{{ order.customer_name or order.customer_contact or 'អតិថិជន (Customer)' }}</div>
+                    </div>
+                </div>
+                <div class="simple-block simple-block-phone">
+                    <div class="simple-head">លេខទូរស័ព្ទ / PHONE NUMBER</div>
+                    <div class="simple-body">
+                        <div class="simple-phone-box labelReceiverPhoneDisplay-{{ c_num }}">📞 {{ order.customer_phone or 'គ្មានលេខទូរស័ព្ទ' }}</div>
+                    </div>
+                </div>
+                <div class="simple-block simple-block-case">
+                    <div class="simple-head">កេសទី / CASE</div>
+                    <div class="simple-body">
+                        <div class="simple-case-val labelCaseDisplay-{{ c_num }}">{{ c_num }} / {{ package_count }}</div>
+                    </div>
+                </div>
+            </div>
+            {% else %}
             <div class="label-frame">
                 
                 <!-- 1. CARRIER HEADER -->
@@ -603,6 +701,7 @@
                 </div>
 
             </div>
+            {% endif %}
         </div>
         {% endfor %}
     </main>
@@ -639,6 +738,13 @@
         const orderId = {{ order.id }};
         let currentTotalCases = {{ package_count }};
         let currentProductCost = {{ product_cost }};
+        let currentLabelStyle = {{ (label_style or 'standard')|tojson }};
+
+        function onLabelStyleChange() {
+            const sel = document.getElementById('labelStyleSelect');
+            currentLabelStyle = (sel && sel.value === 'simple') ? 'simple' : 'standard';
+            regenerateStickers(currentTotalCases);
+        }
 
         function onCarrierChange() {
             const carrier = document.getElementById('carrierSelect').value;
@@ -729,6 +835,32 @@
             let html = '';
 
             for (let c = 1; c <= totalCount; c++) {
+                if (currentLabelStyle === 'simple') {
+                    html += `
+                    <div class="label-page" data-case-index="${c}">
+                        <div class="label-frame simple-frame">
+                            <div class="simple-block simple-block-receiver">
+                                <div class="simple-head">អ្នកទទួល / RECEIVER</div>
+                                <div class="simple-body">
+                                    <div class="simple-receiver-name">${customerName}</div>
+                                </div>
+                            </div>
+                            <div class="simple-block simple-block-phone">
+                                <div class="simple-head">លេខទូរស័ព្ទ / PHONE NUMBER</div>
+                                <div class="simple-body">
+                                    <div class="simple-phone-box labelReceiverPhoneDisplay-${c}">📞 ${customerPhone}</div>
+                                </div>
+                            </div>
+                            <div class="simple-block simple-block-case">
+                                <div class="simple-head">កេសទី / CASE</div>
+                                <div class="simple-body">
+                                    <div class="simple-case-val labelCaseDisplay-${c}">${c} / ${totalCount}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+                    continue;
+                }
                 html += `
                 <div class="label-page" data-case-index="${c}">
                     <div class="label-frame">
