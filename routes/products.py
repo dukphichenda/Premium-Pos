@@ -68,6 +68,46 @@ CATEGORY_COLOR_MAP = {
     'pans': '#6D28D9'              # Deep Violet
 }
 
+PRICE_TABLE_FONTS = [
+    {'value': 'Kantumruy Pro', 'label': 'Kantumruy Pro (Modern Clean)', 'css': "'Kantumruy Pro', 'Inter', 'Battambang', sans-serif"},
+    {'value': 'Khmer OS Battambang', 'label': 'Khmer OS Battambang (System)', 'css': "'SystemKhmerBattambang', 'Khmer OS Battambang', 'Battambang', sans-serif"},
+    {'value': 'Battambang', 'label': 'Battambang (Classic Khmer)', 'css': "'Battambang', 'Inter', sans-serif"},
+    {'value': 'Siemreap', 'label': 'Siemreap (Clean Regular)', 'css': "'Siemreap', 'Inter', sans-serif"},
+    {'value': 'Hanuman', 'label': 'Hanuman (Rounded Bold)', 'css': "'Hanuman', 'Inter', sans-serif"},
+    {'value': 'Nokora', 'label': 'Nokora (Geometric)', 'css': "'Nokora', 'Inter', sans-serif"},
+    {'value': 'Suwannaphum', 'label': 'Suwannaphum (Traditional)', 'css': "'Suwannaphum', 'Inter', serif"},
+    {'value': 'Dangrek', 'label': 'Dangrek (Bold Headline)', 'css': "'Dangrek', 'Inter', sans-serif"},
+    {'value': 'Koulen', 'label': 'Koulen (Display Bold)', 'css': "'Koulen', 'Inter', sans-serif"},
+    {'value': 'Moul', 'label': 'Moul (Decorative Khmer)', 'css': "'Moul', 'Inter', serif"},
+    {'value': 'Preahvihear', 'label': 'Preahvihear (Stylish Khmer)', 'css': "'Preahvihear', 'Inter', sans-serif"},
+    {'value': 'Content', 'label': 'Content (Crisp Body)', 'css': "'Content', 'Inter', sans-serif"},
+    {'value': 'Noto Sans Khmer', 'label': 'Noto Sans Khmer (Universal)', 'css': "'Noto Sans Khmer', 'Inter', sans-serif"},
+    {'value': 'Inter', 'label': 'Inter (Modern Sans)', 'css': "'Inter', 'Kantumruy Pro', 'Battambang', sans-serif"},
+    {'value': 'Poppins', 'label': 'Poppins (Rounded Sans)', 'css': "'Poppins', 'Kantumruy Pro', 'Battambang', sans-serif"},
+    {'value': 'Plus Jakarta Sans', 'label': 'Plus Jakarta Sans (Geometric Sans)', 'css': "'Plus Jakarta Sans', 'Kantumruy Pro', 'Battambang', sans-serif"},
+]
+PRICE_TABLE_FONT_CANONICAL = {f['value'].lower(): f['value'] for f in PRICE_TABLE_FONTS}
+PRICE_TABLE_FONT_CSS_MAP = {f['value']: f['css'] for f in PRICE_TABLE_FONTS}
+
+def _normalize_price_table_font(font_val, fallback='Kantumruy Pro'):
+    raw = (font_val or '').strip()
+    if not raw:
+        return fallback
+    return PRICE_TABLE_FONT_CANONICAL.get(raw.lower(), fallback)
+
+def _get_price_table_font_css(font_val):
+    canonical = _normalize_price_table_font(font_val)
+    return PRICE_TABLE_FONT_CSS_MAP.get(canonical, f"'{canonical}', 'Siemreap', sans-serif")
+
+def _get_global_price_table_font():
+    try:
+        row = query_one("SELECT setting_value FROM app_settings WHERE setting_key = 'default_price_table_font'")
+        if row and row.get('setting_value'):
+            return _normalize_price_table_font(row['setting_value'])
+    except Exception:
+        pass
+    return 'Kantumruy Pro'
+
 def _derive_card_colors(hex_color):
     """
     Derives soft light tint, border, badge background, and darker readable text tone
@@ -291,16 +331,25 @@ def _build_price_card_data(product, price_tiers, can_view_costs=None):
         profit_pct_2 = 0
         profit_pct_3 = 0
 
-    # Determine category color and style
+    # Determine category color, style, and font
     cat_color = product.get('category_color')
     cat_style = product.get('category_price_table_style')
-    if (not cat_color or not cat_style) and product.get('category_id'):
-        c_row = query_one("SELECT color, price_table_style FROM categories WHERE id = %s", (product['category_id'],))
+    cat_font = product.get('category_price_table_font') or product.get('price_table_font')
+    if (not cat_color or not cat_style or not cat_font) and product.get('category_id'):
+        c_row = query_one("SELECT color, price_table_style, price_table_font FROM categories WHERE id = %s", (product['category_id'],))
         if c_row:
             if not cat_color and c_row.get('color'):
                 cat_color = c_row['color']
             if not cat_style and c_row.get('price_table_style'):
                 cat_style = c_row['price_table_style']
+            if not cat_font and c_row.get('price_table_font'):
+                cat_font = c_row['price_table_font']
+
+    resolved_font = _normalize_price_table_font(
+        cat_font or _get_global_price_table_font() or product.get('price_card_font'),
+        fallback='Kantumruy Pro'
+    )
+    resolved_font_css = _get_price_table_font_css(resolved_font)
             
     if not cat_color:
         c_name = (product.get('category_name') or '').strip().lower()
@@ -355,7 +404,8 @@ def _build_price_card_data(product, price_tiers, can_view_costs=None):
         'card_color_badge_bg': derived_colors['color_badge_bg'],
         'card_color_border': derived_colors['color_border'],
         'card_color_dark': derived_colors['color_dark'],
-        'card_font': product.get('price_card_font') or 'Kantumruy Pro',
+        'card_font': resolved_font,
+        'card_font_css': resolved_font_css,
         'card_unit': card_unit,
         'is_custom_detail': is_custom_detail,
         'custom_detail': custom_detail if is_custom_detail else '',
@@ -454,6 +504,7 @@ def _get_catalog_sidebar_products():
             COALESCE(c.name, '') as category_name,
             COALESCE(c.color, '#00A3E0') as category_color,
             COALESCE(c.price_table_style, 'classic') as category_price_table_style,
+            c.price_table_font as category_price_table_font,
             COALESCE(SUM(i.quantity), 0) as total_qty,
             COALESCE(s.total_sold_qty, 0) as total_sold_qty,
             COALESCE(s.order_count, 0) as order_count,
@@ -485,7 +536,7 @@ def _get_catalog_sidebar_products():
             FROM product_boms
             GROUP BY product_id
         ) bom_tbl ON p.id = bom_tbl.product_id
-        GROUP BY p.id, p.combine_type, bom_tbl.bom_count, c.name, c.color, c.price_table_style, s.total_sold_qty, s.order_count, pr.max_price
+        GROUP BY p.id, p.combine_type, bom_tbl.bom_count, c.name, c.color, c.price_table_style, c.price_table_font, s.total_sold_qty, s.order_count, pr.max_price
         ORDER BY p.name ASC, p.id ASC
     """)
 
@@ -499,6 +550,7 @@ def _get_product_detail_bundle(product_id, is_partial=False):
         global_price_table_style = 'gen_z'
     if global_price_table_style not in ('classic', 'modern', 'cute', 'gen_z', 'brown'):
         global_price_table_style = 'classic'
+    global_price_table_font = _get_global_price_table_font()
 
     product = query_one("""
         SELECT 
@@ -507,6 +559,8 @@ def _get_product_detail_bundle(product_id, is_partial=False):
             COALESCE(c.color, '#00A3E0') as category_color,
             COALESCE(c.price_table_style, %s, 'classic') as category_price_table_style,
             COALESCE(c.price_table_style, %s, 'classic') as price_table_style,
+            COALESCE(c.price_table_font, %s, 'Kantumruy Pro') as category_price_table_font,
+            COALESCE(c.price_table_font, %s, 'Kantumruy Pro') as price_table_font,
             l.name as default_location_name,
             COALESCE(inv.total_qty, 0) as total_qty,
             COALESCE(inv.reserved_qty, 0) as reserved_qty
@@ -518,7 +572,7 @@ def _get_product_detail_bundle(product_id, is_partial=False):
             FROM inventory GROUP BY product_id
         ) inv ON p.id = inv.product_id
         WHERE p.id = %s
-    """, (global_price_table_style, global_price_table_style, product_id))
+    """, (global_price_table_style, global_price_table_style, global_price_table_font, global_price_table_font, product_id))
 
     if not product:
         return None
@@ -922,7 +976,7 @@ def _get_product_detail_bundle(product_id, is_partial=False):
         SELECT * FROM product_attachments WHERE product_id = %s ORDER BY created_at DESC
     """, (product_id,))
 
-    categories = query_all("SELECT id, name, COALESCE(color, '#00A3E0') as color, COALESCE(price_table_style, 'classic') as price_table_style FROM categories WHERE is_active = TRUE ORDER BY name")
+    categories = query_all("SELECT id, name, COALESCE(color, '#00A3E0') as color, COALESCE(price_table_style, 'classic') as price_table_style, COALESCE(price_table_font, %s, 'Kantumruy Pro') as price_table_font FROM categories WHERE is_active = TRUE ORDER BY name", (global_price_table_font,))
     locations = query_all("SELECT id, name FROM locations WHERE is_active = TRUE AND name NOT LIKE '<%%>' ORDER BY is_default DESC, name ASC")
     all_vendors = query_all("SELECT id, name FROM vendors WHERE is_active = TRUE ORDER BY name ASC")
 
@@ -1005,7 +1059,10 @@ def _get_product_detail_bundle(product_id, is_partial=False):
         'can_adjust_stock': user_can_adjust_stock(),
         'can_edit_product': user_can_edit_product(),
         'global_price_table_style': global_price_table_style,
-        'effective_price_table_style': (product.get('price_table_style') or global_price_table_style or 'classic').lower()
+        'effective_price_table_style': (product.get('price_table_style') or global_price_table_style or 'classic').lower(),
+        'global_price_table_font': global_price_table_font,
+        'effective_price_table_font': price_card.get('card_font') or global_price_table_font,
+        'price_table_fonts': PRICE_TABLE_FONTS
     }
 
 def _render_table_list_products():
@@ -1299,7 +1356,9 @@ def update_product_ajax(id):
         updated_prod = query_one("""
             SELECT p.*, c.name as category_name, c.color as category_color,
                    COALESCE(c.price_table_style, 'classic') as category_price_table_style,
-                   COALESCE(c.price_table_style, 'classic') as price_table_style
+                   COALESCE(c.price_table_style, 'classic') as price_table_style,
+                   c.price_table_font as category_price_table_font,
+                   c.price_table_font as price_table_font
             FROM products p
             LEFT JOIN categories c ON p.category_id = c.id
             WHERE p.id = %s
@@ -1887,7 +1946,7 @@ def new_product():
         'qty_decimals': None,
         'cost_formula': None,
         'price_card_color': '#00A3E0',
-        'price_card_font': 'Kantumruy Pro',
+        'price_card_font': _get_global_price_table_font(),
         'price_card_notes': '',
         'factory_cost': None,
         'factory_cost_formula': '',
@@ -1903,7 +1962,8 @@ def new_product():
         'remarks': ''
     }
 
-    categories = query_all("SELECT id, name, COALESCE(color, '#00A3E0') as color, COALESCE(price_table_style, 'classic') as price_table_style FROM categories WHERE is_active = TRUE ORDER BY name")
+    global_price_table_font = _get_global_price_table_font()
+    categories = query_all("SELECT id, name, COALESCE(color, '#00A3E0') as color, COALESCE(price_table_style, 'classic') as price_table_style, COALESCE(price_table_font, %s, 'Kantumruy Pro') as price_table_font FROM categories WHERE is_active = TRUE ORDER BY name", (global_price_table_font,))
     locations = query_all("SELECT id, name FROM locations WHERE is_active = TRUE AND name NOT LIKE '<%%>' ORDER BY is_default DESC, name ASC")
     all_vendors = query_all("SELECT id, name FROM vendors WHERE is_active = TRUE ORDER BY name ASC")
     all_products = query_all("SELECT id, name, sku, description, standard_cost FROM products WHERE is_active = TRUE ORDER BY name ASC")
@@ -2720,19 +2780,22 @@ def list_categories():
 
     where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
 
+    global_price_table_font = _get_global_price_table_font()
+
     query = f"""
         SELECT 
             c.id, c.name, c.description, COALESCE(c.color, '#00A3E0') as color,
             COALESCE(c.price_table_style, 'classic') as price_table_style,
+            COALESCE(c.price_table_font, %s, 'Kantumruy Pro') as price_table_font,
             c.is_active, c.created_at,
             COUNT(p.id) as product_count
         FROM categories c
         LEFT JOIN products p ON c.id = p.category_id AND p.is_active = TRUE
         {where_sql}
-        GROUP BY c.id, c.name, c.description, c.color, c.price_table_style, c.is_active, c.created_at
+        GROUP BY c.id, c.name, c.description, c.color, c.price_table_style, c.price_table_font, c.is_active, c.created_at
         ORDER BY c.name ASC
     """
-    categories = query_all(query, tuple(params))
+    categories = query_all(query, tuple([global_price_table_font] + params))
 
     # Overall stats for metric cards
     total_categories = query_one("SELECT COUNT(*) as cnt FROM categories")['cnt']
@@ -2759,7 +2822,10 @@ def list_categories():
         active_categories=active_categories,
         categorized_products=categorized_products,
         uncategorized_products=uncategorized_products,
-        global_price_table_style=global_price_table_style
+        global_price_table_style=global_price_table_style,
+        global_price_table_font=global_price_table_font,
+        price_table_fonts=PRICE_TABLE_FONTS,
+        price_table_font_css_map=PRICE_TABLE_FONT_CSS_MAP
     )
 
 @products_bp.route('/categories/create', methods=['POST'])
@@ -2774,6 +2840,10 @@ def create_category():
         price_table_style = 'gen_z'
     if price_table_style not in ('classic', 'modern', 'cute', 'gen_z', 'brown'):
         price_table_style = 'classic'
+    price_table_font = _normalize_price_table_font(
+        request.form.get('price_table_font'),
+        fallback=_get_global_price_table_font()
+    )
     is_active = request.form.get('is_active') in ('1', 'true', 'on', 'yes') if 'is_active' in request.form else True
 
     if not name:
@@ -2793,16 +2863,16 @@ def create_category():
 
     try:
         cat_id = execute_returning_id("""
-            INSERT INTO categories (name, color, description, is_active, price_table_style)
-            VALUES (%s, %s, %s, %s, %s)
+            INSERT INTO categories (name, color, description, is_active, price_table_style, price_table_font)
+            VALUES (%s, %s, %s, %s, %s, %s)
             RETURNING id;
-        """, (name, color, description, is_active, price_table_style))
+        """, (name, color, description, is_active, price_table_style, price_table_font))
 
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.is_json:
             return jsonify({
                 'success': True,
                 'message': f"Category '{name}' created successfully!",
-                'category': {'id': cat_id, 'name': name, 'color': color, 'price_table_style': price_table_style}
+                'category': {'id': cat_id, 'name': name, 'color': color, 'price_table_style': price_table_style, 'price_table_font': price_table_font}
             })
         flash(f"Category '{name}' created successfully!", "success")
     except Exception as e:
@@ -2824,6 +2894,10 @@ def edit_category(id):
         price_table_style = 'gen_z'
     if price_table_style not in ('classic', 'modern', 'cute', 'gen_z', 'brown'):
         price_table_style = 'classic'
+    price_table_font = _normalize_price_table_font(
+        request.form.get('price_table_font'),
+        fallback=_get_global_price_table_font()
+    )
     is_active = request.form.get('is_active') in ('1', 'true', 'on', 'yes') if 'is_active' in request.form else True
 
     if not name:
@@ -2838,9 +2912,9 @@ def edit_category(id):
     try:
         execute("""
             UPDATE categories 
-            SET name = %s, color = %s, description = %s, is_active = %s, price_table_style = %s, updated_at = CURRENT_TIMESTAMP
+            SET name = %s, color = %s, description = %s, is_active = %s, price_table_style = %s, price_table_font = %s, updated_at = CURRENT_TIMESTAMP
             WHERE id = %s;
-        """, (name, color, description, is_active, price_table_style, id))
+        """, (name, color, description, is_active, price_table_style, price_table_font, id))
         flash(f"Category '{name}' updated successfully!", "success")
     except Exception as e:
         flash(f"Error updating category: {e}", "error")
@@ -2938,9 +3012,62 @@ def api_set_all_categories_style():
         'message': f"All {count} categories and products set to {style.capitalize()} style."
     })
 
+@products_bp.route('/api/categories/<int:id>/set-font', methods=['POST'])
+def api_set_category_font(id):
+    """
+    Sets price table font for a single category.
+    """
+    data = request.get_json(silent=True) or request.form
+    raw_font = (data.get('font') or '').strip()
+    if not raw_font or raw_font.lower() not in PRICE_TABLE_FONT_CANONICAL:
+        return jsonify({'success': False, 'message': 'Invalid font selection.'}), 400
+    font = PRICE_TABLE_FONT_CANONICAL[raw_font.lower()]
+
+    cat = query_one("SELECT id, name FROM categories WHERE id = %s", (id,))
+    if not cat:
+        return jsonify({'success': False, 'message': 'Category not found.'}), 404
+
+    execute("UPDATE categories SET price_table_font = %s, updated_at = CURRENT_TIMESTAMP WHERE id = %s", (font, id))
+    return jsonify({
+        'success': True,
+        'category_id': id,
+        'category_name': cat['name'],
+        'font': font,
+        'font_css': _get_price_table_font_css(font),
+        'message': f"Category '{cat['name']}' price table font set to {font}."
+    })
+
+@products_bp.route('/api/categories/set-all-font', methods=['POST'])
+def api_set_all_categories_font():
+    """
+    Sets price table font for ALL categories and updates default_price_table_font.
+    """
+    data = request.get_json(silent=True) or request.form
+    raw_font = (data.get('font') or '').strip()
+    if not raw_font or raw_font.lower() not in PRICE_TABLE_FONT_CANONICAL:
+        return jsonify({'success': False, 'message': 'Invalid font selection.'}), 400
+    font = PRICE_TABLE_FONT_CANONICAL[raw_font.lower()]
+
+    count = execute("UPDATE categories SET price_table_font = %s, updated_at = CURRENT_TIMESTAMP", (font,))
+    execute("""
+        INSERT INTO app_settings (setting_key, setting_value, description, updated_at)
+        VALUES ('default_price_table_font', %s, 'Default font for product price tables', CURRENT_TIMESTAMP)
+        ON CONFLICT (setting_key)
+        DO UPDATE SET setting_value = EXCLUDED.setting_value, updated_at = CURRENT_TIMESTAMP;
+    """, (font,))
+
+    return jsonify({
+        'success': True,
+        'font': font,
+        'font_css': _get_price_table_font_css(font),
+        'updated_count': count,
+        'message': f"All {count} categories and price tables set to {font}."
+    })
+
 @products_bp.route('/api/categories', methods=['GET'])
 def api_get_categories():
-    cats = query_all("SELECT id, name, COALESCE(color, '#00A3E0') as color, COALESCE(price_table_style, 'classic') as price_table_style, description, is_active FROM categories WHERE is_active = TRUE ORDER BY name ASC")
+    global_font = _get_global_price_table_font()
+    cats = query_all("SELECT id, name, COALESCE(color, '#00A3E0') as color, COALESCE(price_table_style, 'classic') as price_table_style, COALESCE(price_table_font, %s, 'Kantumruy Pro') as price_table_font, description, is_active FROM categories WHERE is_active = TRUE ORDER BY name ASC", (global_font,))
     return jsonify([dict(c) for c in cats])
 
 @products_bp.route('/api/products/search')
@@ -3103,7 +3230,9 @@ def api_get_price_cards_data():
                 COALESCE(c.name, 'General') as category_name,
                 COALESCE(c.color, '#00A3E0') as category_color,
                 COALESCE(c.price_table_style, 'classic') as category_price_table_style,
-                COALESCE(c.price_table_style, 'classic') as price_table_style
+                COALESCE(c.price_table_style, 'classic') as price_table_style,
+                c.price_table_font as category_price_table_font,
+                c.price_table_font as price_table_font
             FROM products p
             LEFT JOIN categories c ON p.category_id = c.id
             WHERE p.is_active = TRUE
@@ -3686,16 +3815,19 @@ def price_list_view():
     if not session.get('user_id'):
         return redirect(url_for('auth.login', next=request.path))
 
+    global_price_table_font = _get_global_price_table_font()
+
     categories = query_all("""
         SELECT c.id, c.name, COALESCE(c.color, '#00A3E0') as color,
                COALESCE(c.price_table_style, 'classic') as price_table_style,
+               COALESCE(c.price_table_font, %s, 'Kantumruy Pro') as price_table_font,
                COUNT(p.id) as product_count
         FROM categories c
         LEFT JOIN products p ON p.category_id = c.id AND p.is_active = TRUE
         WHERE c.is_active = TRUE
-        GROUP BY c.id, c.name, c.color, c.price_table_style
+        GROUP BY c.id, c.name, c.color, c.price_table_style, c.price_table_font
         ORDER BY c.name ASC
-    """)
+    """, (global_price_table_font,))
 
     pricing_schemes = query_all("""
         SELECT id, name, currency, is_default, is_active
@@ -3726,12 +3858,14 @@ def price_list_view():
             p.*,
             COALESCE(c.name, 'General') as category_name,
             COALESCE(c.color, '#00A3E0') as category_color,
-            COALESCE(c.price_table_style, %s, 'classic') as price_table_style
+            COALESCE(c.price_table_style, %s, 'classic') as price_table_style,
+            COALESCE(c.price_table_font, %s, 'Kantumruy Pro') as category_price_table_font,
+            COALESCE(c.price_table_font, %s, 'Kantumruy Pro') as price_table_font
         FROM products p
         LEFT JOIN categories c ON p.category_id = c.id
         WHERE p.is_active = TRUE
         ORDER BY c.name ASC, p.name ASC, p.id ASC
-    """, (global_price_table_style,))
+    """, (global_price_table_style, global_price_table_font, global_price_table_font))
 
     p_ids = [p['id'] for p in products]
     tiers_by_pid = {}
@@ -3791,6 +3925,8 @@ def price_list_view():
             'category_name': prod.get('category_name') or 'General',
             'category_color': prod.get('category_color') or '#00A3E0',
             'price_table_style': prod.get('price_table_style') or global_price_table_style or 'classic',
+            'price_table_font': card_data.get('card_font') or global_price_table_font,
+            'price_table_font_css': card_data.get('card_font_css') or _get_price_table_font_css(global_price_table_font),
             'image_url': prod.get('image_url') or '',
             'badge': badge,
             'dim_str': dim_str,
@@ -3809,7 +3945,10 @@ def price_list_view():
                            pricing_schemes=pricing_schemes,
                            items=items,
                            total_products=len(items),
-                           global_price_table_style=global_price_table_style)
+                           global_price_table_style=global_price_table_style,
+                           global_price_table_font=global_price_table_font,
+                           price_table_fonts=PRICE_TABLE_FONTS,
+                           price_table_font_css_map=PRICE_TABLE_FONT_CSS_MAP)
 
 CATEGORY_KHMER_MAP = {
     'aluminium box': 'ប្រអប់អាលុយមីញ៉ូម',

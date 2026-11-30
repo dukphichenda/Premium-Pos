@@ -89,6 +89,55 @@
     box-shadow: 0 1px 3px rgba(59, 36, 22, 0.35);
 }
 
+/* Price Table Font Selector */
+.global-font-select {
+    background: #F8FAFC;
+    color: #0F172A;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    min-width: 190px;
+    outline: none;
+    transition: all 0.15s ease;
+}
+.global-font-select:hover, .global-font-select:focus {
+    border-color: #0284C7;
+    background: #FFFFFF;
+}
+.cat-font-select {
+    background: #F8FAFC;
+    color: #0F172A;
+    border: 1px solid #CBD5E1;
+    border-radius: 7px;
+    padding: 5px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    width: 175px;
+    max-width: 100%;
+    outline: none;
+    transition: all 0.15s ease;
+}
+.cat-font-select:hover, .cat-font-select:focus {
+    border-color: #0284C7;
+    background: #FFFFFF;
+    box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.12);
+}
+.font-preview-sample {
+    margin-top: 7px;
+    padding: 8px 12px;
+    border-radius: 7px;
+    background: #F8FAFC;
+    border: 1px dashed #CBD5E1;
+    color: #0F172A;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
 /* Toast alert notification */
 #categoryToast {
     position: fixed;
@@ -134,7 +183,7 @@
                     <span class="font-khmer" style="font-size: 1.15rem; font-weight: 700; color: #64748B;">(ប្រភេទទំនិញ)</span>
                 </div>
                 <p style="color: #64748B; font-size: 0.85rem; margin: 4px 0 0 0;">
-                    Manage catalog classification, color tags, price table styles (Classic / Modern), and organize products across POS and inventory.
+                    Manage catalog classification, color tags, price table styles &amp; fonts, and organize products across POS and inventory.
                 </p>
             </div>
         </div>
@@ -173,6 +222,23 @@
                         ☕ Brown Look
                     </button>
                 </div>
+            </div>
+
+            <!-- Global Price Table Font Switcher (All Products) -->
+            <div style="display: flex; align-items: center; gap: 8px; background: #FFFFFF; padding: 5px 10px; border-radius: 8px; border: 1.5px solid #CBD5E1; box-shadow: 0 1px 3px rgba(0,0,0,0.05);" title="Change price table font for ALL products and categories">
+                <div style="display: flex; align-items: center; gap: 5px;">
+                    <span style="font-size: 13px;">🔤</span>
+                    <span style="font-size: 11.5px; font-weight: 800; color: #475569; text-transform: uppercase; letter-spacing: 0.03em;">All Products Font:</span>
+                </div>
+                <select id="globalPriceTableFontSelect"
+                        class="global-font-select"
+                        data-prev="{{ global_price_table_font or 'Kantumruy Pro' }}"
+                        style="font-family: {{ price_table_font_css_map.get(global_price_table_font or 'Kantumruy Pro', "'Kantumruy Pro', sans-serif") }};"
+                        onchange="applyGlobalPriceTableFont(this.value, this)">
+                    {% for f in price_table_fonts %}
+                    <option value="{{ f.value }}" style="font-family: {{ f.css }};" {% if (global_price_table_font or 'Kantumruy Pro') == f.value %}selected{% endif %}>{{ f.value }} — តម្លៃ</option>
+                    {% endfor %}
+                </select>
             </div>
 
             <a href="{{ url_for('products.list_products') }}" class="btn btn-secondary" style="display: flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 13px; font-weight: 600; text-decoration: none;">
@@ -296,6 +362,7 @@
                         <th style="padding: 12px 16px; text-align: left; font-weight: 700; color: #475569; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em;">Description</th>
                         <th style="padding: 12px 16px; text-align: center; font-weight: 700; color: #475569; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; width: 130px;">Products</th>
                         <th style="padding: 12px 16px; text-align: center; font-weight: 700; color: #475569; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; width: 175px;">Price Table Style</th>
+                        <th style="padding: 12px 16px; text-align: center; font-weight: 700; color: #475569; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; width: 195px;">Price Table Font</th>
                         <th style="padding: 12px 16px; text-align: center; font-weight: 700; color: #475569; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; width: 110px;">Status</th>
                         <th style="padding: 12px 20px; text-align: right; font-weight: 700; color: #475569; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; width: 190px;">Actions</th>
                     </tr>
@@ -308,6 +375,7 @@
                         data-color="{{ c.color }}"
                         data-description="{{ (c.description or '')|escape }}"
                         data-style="{{ c.price_table_style or 'classic' }}"
+                        data-font="{{ c.price_table_font or global_price_table_font or 'Kantumruy Pro' }}"
                         data-active="{{ '1' if c.is_active else '0' }}"
                         data-count="{{ c.product_count }}"
                         style="border-bottom: 1px solid #F1F5F9; transition: background 0.15s ease; {% if not c.is_active %}opacity: 0.7; background: #FAFAFA;{% endif %}"
@@ -384,7 +452,22 @@
                             </div>
                         </td>
 
-                        <!-- Column 5: Status -->
+                        <!-- Column 5: Price Table Font Selector -->
+                        <td style="padding: 10px 12px; text-align: center;" onclick="event.stopPropagation();">
+                            {% set row_font = c.price_table_font or global_price_table_font or 'Kantumruy Pro' %}
+                            <select class="cat-font-select cat-font-select-{{ c.id }}"
+                                    data-cat-id="{{ c.id }}"
+                                    data-prev="{{ row_font }}"
+                                    style="font-family: {{ price_table_font_css_map.get(row_font, "'Kantumruy Pro', sans-serif") }};"
+                                    onchange="setCategoryFontDirect({{ c.id }}, this.value, this)"
+                                    title="Select price table font for {{ c.name|escape }}">
+                                {% for f in price_table_fonts %}
+                                <option value="{{ f.value }}" style="font-family: {{ f.css }};" {% if row_font == f.value %}selected{% endif %}>{{ f.value }} — តម្លៃ</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+
+                        <!-- Column 6: Status -->
                         <td style="padding: 12px 16px; text-align: center;">
                             {% if c.is_active %}
                             <span class="badge badge-success" style="background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; font-size: 11px; padding: 3px 9px; border-radius: 12px; font-weight: 700;">
@@ -433,7 +516,7 @@
                     </tr>
                     {% else %}
                     <tr id="noCategoriesRow">
-                        <td colspan="6" style="text-align: center; padding: 48px 20px; color: #64748B;">
+                        <td colspan="7" style="text-align: center; padding: 48px 20px; color: #64748B;">
                             <div style="font-size: 32px; margin-bottom: 8px;">📂</div>
                             <div style="font-size: 14px; font-weight: 600; color: #334155;">No categories found</div>
                             <div style="font-size: 12.5px; color: #94A3B8; margin-top: 4px;">Click "+ Add Category" to create your first product category.</div>
@@ -450,7 +533,7 @@
 <!-- MODAL: ADD NEW CATEGORY -->
 <!-- ========================================================================= -->
 <div class="modal-overlay modal-backdrop" id="newCategoryModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(4px); z-index: 99999; align-items: center; justify-content: center;">
-    <div class="modal-dialog" style="background: #FFFFFF; border-radius: 10px; width: 100%; max-width: 480px; box-shadow: 0 25px 35px -5px rgba(0, 0, 0, 0.25); overflow: hidden; margin: auto;">
+    <div class="modal-dialog" style="background: #FFFFFF; border-radius: 10px; width: 100%; max-width: 500px; max-height: 92vh; overflow-y: auto; box-shadow: 0 25px 35px -5px rgba(0, 0, 0, 0.25); margin: auto;">
         <div class="modal-header" style="padding: 16px 20px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; background: #F8FAFC;">
             <div style="display: flex; align-items: center; gap: 8px;">
                 <span style="font-size: 18px;">🏷️</span>
@@ -545,6 +628,22 @@
                 </div>
             </div>
 
+            <!-- Price Table Font Selector -->
+            <div class="form-group" style="margin-bottom: 16px;">
+                <label class="form-label" style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 6px;">
+                    Price Table Font (ពុម្ពអក្សរតារាងតម្លៃ)
+                </label>
+                <select name="price_table_font" id="newCategoryFont" class="form-input" onchange="updateFontPreview('new')"
+                        style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; font-weight: 600; background: #FFFFFF;">
+                    {% for f in price_table_fonts %}
+                    <option value="{{ f.value }}" style="font-family: {{ f.css }};" {% if (global_price_table_font or 'Kantumruy Pro') == f.value %}selected{% endif %}>{{ f.label }}</option>
+                    {% endfor %}
+                </select>
+                <div id="newFontPreview" class="font-preview-sample" style="font-family: {{ price_table_font_css_map.get(global_price_table_font or 'Kantumruy Pro', "'Kantumruy Pro', sans-serif") }};">
+                    ប្រអប់បាយ 500ml — តម្លៃ 100 ប្រអប់ = $12.50 (Price Table Preview)
+                </div>
+            </div>
+
             <!-- Active Checkbox -->
             <div class="form-group" style="margin-bottom: 20px;">
                 <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600; color: #334155;">
@@ -566,7 +665,7 @@
 <!-- MODAL: EDIT CATEGORY -->
 <!-- ========================================================================= -->
 <div class="modal-overlay modal-backdrop" id="editCategoryModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(4px); z-index: 99999; align-items: center; justify-content: center;">
-    <div class="modal-dialog" style="background: #FFFFFF; border-radius: 10px; width: 100%; max-width: 480px; box-shadow: 0 25px 35px -5px rgba(0, 0, 0, 0.25); overflow: hidden; margin: auto;">
+    <div class="modal-dialog" style="background: #FFFFFF; border-radius: 10px; width: 100%; max-width: 500px; max-height: 92vh; overflow-y: auto; box-shadow: 0 25px 35px -5px rgba(0, 0, 0, 0.25); margin: auto;">
         <div class="modal-header" style="padding: 16px 20px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; background: #F8FAFC;">
             <div style="display: flex; align-items: center; gap: 8px;">
                 <span style="font-size: 18px;">✏️</span>
@@ -658,6 +757,22 @@
                             <div style="font-size: 10.5px; color: #64748B;">Caramel, chocolate & wheat</div>
                         </div>
                     </label>
+                </div>
+            </div>
+
+            <!-- Price Table Font Selector -->
+            <div class="form-group" style="margin-bottom: 16px;">
+                <label class="form-label" style="display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 6px;">
+                    Price Table Font (ពុម្ពអក្សរតារាងតម្លៃ)
+                </label>
+                <select name="price_table_font" id="editCategoryFont" class="form-input" onchange="updateFontPreview('edit')"
+                        style="width: 100%; padding: 8px 12px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; font-weight: 600; background: #FFFFFF;">
+                    {% for f in price_table_fonts %}
+                    <option value="{{ f.value }}" style="font-family: {{ f.css }};">{{ f.label }}</option>
+                    {% endfor %}
+                </select>
+                <div id="editFontPreview" class="font-preview-sample">
+                    ប្រអប់បាយ 500ml — តម្លៃ 100 ប្រអប់ = $12.50 (Price Table Preview)
                 </div>
             </div>
 
@@ -778,6 +893,12 @@ function openNewCategoryModal() {
         document.getElementById('newStyleRadioClassic').checked = true;
     }
     updateStyleCardSelection('new');
+    const newFontSel = document.getElementById('newCategoryFont');
+    const globalFontSel = document.getElementById('globalPriceTableFontSelect');
+    if (newFontSel && globalFontSel) {
+        newFontSel.value = globalFontSel.value || 'Kantumruy Pro';
+        updateFontPreview('new');
+    }
     openModal('newCategoryModal');
 }
 
@@ -789,6 +910,7 @@ function openEditCategoryModalFromRow(row) {
     const catColor = row.getAttribute('data-color') || '#00A3E0';
     const catDesc = row.getAttribute('data-description') || '';
     const catStyle = (row.getAttribute('data-style') || 'classic').toLowerCase();
+    const catFont = row.getAttribute('data-font') || 'Kantumruy Pro';
     const catActive = row.getAttribute('data-active') === '1';
     const catCount = row.getAttribute('data-count') || '0';
 
@@ -817,6 +939,12 @@ function openEditCategoryModalFromRow(row) {
         document.getElementById('editStyleRadioClassic').checked = true;
     }
     updateStyleCardSelection('edit');
+
+    const editFontSel = document.getElementById('editCategoryFont');
+    if (editFontSel) {
+        editFontSel.value = catFont;
+        updateFontPreview('edit');
+    }
 
     document.getElementById('editCategoryProductCountText').innerText = 
         `Currently linked to ${catCount} product(s). Updates will reflect in catalog immediately.`;
@@ -993,6 +1121,117 @@ function applyGlobalPriceTableStyle(style) {
     });
 }
 
+/* Font CSS Map & Live Preview */
+const PRICE_TABLE_FONT_CSS_MAP = {{ price_table_font_css_map|tojson }};
+
+function getPriceTableFontCss(fontName) {
+    return PRICE_TABLE_FONT_CSS_MAP[fontName] || `'${fontName || 'Kantumruy Pro'}', 'Inter', sans-serif`;
+}
+
+function updateFontPreview(prefix) {
+    const sel = document.getElementById(prefix + 'CategoryFont');
+    const preview = document.getElementById(prefix + 'FontPreview');
+    if (!sel) return;
+    const css = getPriceTableFontCss(sel.value);
+    sel.style.fontFamily = css;
+    if (preview) {
+        preview.style.fontFamily = css;
+    }
+}
+
+/* Individual Category Font Switcher (AJAX) */
+function setCategoryFontDirect(catId, font, selectEl) {
+    const row = document.querySelector(`.category-row[data-id="${catId}"]`);
+    const prevFont = selectEl ? (selectEl.getAttribute('data-prev') || 'Kantumruy Pro') : 'Kantumruy Pro';
+    if (selectEl) selectEl.style.opacity = '0.5';
+
+    fetch(`/api/categories/${catId}/set-font`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ font: font })
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (selectEl) selectEl.style.opacity = '1';
+        if (res.success) {
+            const appliedFont = res.font || font;
+            const css = res.font_css || getPriceTableFontCss(appliedFont);
+            if (row) row.setAttribute('data-font', appliedFont);
+            if (selectEl) {
+                selectEl.value = appliedFont;
+                selectEl.setAttribute('data-prev', appliedFont);
+                selectEl.style.fontFamily = css;
+            }
+            showCategoryToast(`Category "${res.category_name}" price table font set to ${appliedFont}`);
+        } else {
+            if (selectEl) selectEl.value = prevFont;
+            alert(res.message || 'Failed to update category font.');
+        }
+    })
+    .catch(err => {
+        if (selectEl) {
+            selectEl.style.opacity = '1';
+            selectEl.value = prevFont;
+        }
+        console.error('Error updating category font:', err);
+        alert('Network error while updating category font.');
+    });
+}
+
+/* Global Price Table Font Switcher (All Categories & Products) */
+function applyGlobalPriceTableFont(font, selectEl) {
+    const prevFont = selectEl ? (selectEl.getAttribute('data-prev') || 'Kantumruy Pro') : 'Kantumruy Pro';
+    if (!confirm(`Switch Price Table Font for ALL products and categories to "${font}"?`)) {
+        if (selectEl) selectEl.value = prevFont;
+        return;
+    }
+
+    if (selectEl) selectEl.style.opacity = '0.5';
+
+    fetch('/api/categories/set-all-font', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ font: font })
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (selectEl) selectEl.style.opacity = '1';
+        if (res.success) {
+            const appliedFont = res.font || font;
+            const css = res.font_css || getPriceTableFontCss(appliedFont);
+            if (selectEl) {
+                selectEl.value = appliedFont;
+                selectEl.setAttribute('data-prev', appliedFont);
+                selectEl.style.fontFamily = css;
+            }
+
+            // Update all category rows & dropdowns in the table
+            document.querySelectorAll('.category-row').forEach(row => {
+                row.setAttribute('data-font', appliedFont);
+                const rowSelect = row.querySelector('.cat-font-select');
+                if (rowSelect) {
+                    rowSelect.value = appliedFont;
+                    rowSelect.setAttribute('data-prev', appliedFont);
+                    rowSelect.style.fontFamily = css;
+                }
+            });
+
+            showCategoryToast(`All products & categories price table font updated to ${appliedFont}!`);
+        } else {
+            if (selectEl) selectEl.value = prevFont;
+            alert(res.message || 'Failed to update all categories font.');
+        }
+    })
+    .catch(err => {
+        if (selectEl) {
+            selectEl.style.opacity = '1';
+            selectEl.value = prevFont;
+        }
+        console.error('Error setting all font:', err);
+        alert('Network error while updating global font.');
+    });
+}
+
 /* Toast Notification Utility */
 function showCategoryToast(msg) {
     let toast = document.getElementById('categoryToast');
@@ -1094,7 +1333,7 @@ if (searchInput) {
             if (!emptyRow) {
                 emptyRow = document.createElement('tr');
                 emptyRow.id = 'noLiveSearchResultsRow';
-                emptyRow.innerHTML = `<td colspan="6" style="text-align: center; padding: 36px 20px; color: #64748B;">No categories match "${query}"</td>`;
+                emptyRow.innerHTML = `<td colspan="7" style="text-align: center; padding: 36px 20px; color: #64748B;">No categories match "${query}"</td>`;
                 document.getElementById('categoriesTableBody').appendChild(emptyRow);
             } else {
                 emptyRow.style.display = '';

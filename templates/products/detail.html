@@ -25,7 +25,7 @@
     width: 100% !important;
     max-width: 680px !important;
     margin: 8px auto !important;
-    font-family:'SystemKhmerBattambang', 'Khmer OS Battambang', 'Battambang', sans-serif !important;
+    font-family: var(--price-card-font, 'Kantumruy Pro', 'Khmer OS Battambang', 'Battambang', sans-serif) !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: space-between !important;
@@ -59,7 +59,7 @@
     width: 100% !important;
     max-width: 680px !important;
     margin: 8px auto !important;
-    font-family:'SystemKhmerBattambang', 'Khmer OS Battambang', 'Battambang', 'Inter', -apple-system, sans-serif !important;
+    font-family: var(--price-card-font, 'Kantumruy Pro', 'Khmer OS Battambang', 'Battambang', 'Inter', -apple-system, sans-serif) !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: space-between !important;
@@ -565,7 +565,7 @@
                         <select name="category_id" id="categorySelect" class="inflow-combo" style="width: 320px;" onchange="onCategorySelectChangeDetail(this)">
                             <option value="" data-color="#00A3E0" data-style="classic">(None)</option>
                             {% for cat in categories %}
-                            <option value="{{ cat.id }}" data-color="{{ cat.color }}" data-style="{{ cat.price_table_style or 'classic' }}" {% if product.category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+                            <option value="{{ cat.id }}" data-color="{{ cat.color }}" data-style="{{ cat.price_table_style or 'classic' }}" data-font="{{ cat.price_table_font or global_price_table_font or 'Kantumruy Pro' }}" {% if product.category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
                             {% endfor %}
                         </select>
                     </div>
@@ -873,13 +873,14 @@
                 </div>
 
                 <!-- The Printable Customer Price Card (Screenshot 1 Authentic Design, Image 2 Modern Design, Image 3 Cute Look) -->
-                <div class="inflow-spec-card {{ active_style }}" id="printablePriceCardDetail" 
+                <div class="inflow-spec-card {{ active_style }}" id="printablePriceCardDetail"
+                     data-card-font="{{ price_card.card_font if price_card else (global_price_table_font or product.price_card_font or 'Kantumruy Pro') }}"
                      style="--price-card-color: {{ price_card.card_color if price_card else (product.price_card_color or '#00A3E0') }}; 
                             --price-card-light: {{ price_card.card_color_light if price_card and price_card.card_color_light else 'rgba(0, 163, 224, 0.08)' }}; 
                             --price-card-badge-bg: {{ price_card.card_color_badge_bg if price_card and price_card.card_color_badge_bg else 'rgba(0, 163, 224, 0.12)' }}; 
                             --price-card-border: {{ price_card.card_color_border if price_card and price_card.card_color_border else 'rgba(0, 163, 224, 0.22)' }}; 
                             --price-card-dark: {{ price_card.card_color_dark if price_card and price_card.card_color_dark else '#025239' }}; 
-                            --price-card-font: {{ price_card.card_font if price_card else (product.price_card_font or 'Kantumruy Pro') }}, 'Siemreap', sans-serif;">
+                            --price-card-font: {{ price_card.card_font_css if price_card and price_card.card_font_css else "'Kantumruy Pro', 'Inter', 'Battambang', sans-serif" }};">
                     
                     <!-- CLASSIC CARD CONTENT -->
                     <div id="cardContentClassicDetail" style="display: {{ 'block' if active_style == 'classic' else 'none' }};">
@@ -1095,14 +1096,14 @@
                                 <div style="display: flex; align-items: center; gap: 8px;">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
                                     <div>
-                                        <div style="font-size: 14.5px; font-weight: 800; font-family:'SystemKhmerBattambang', 'Khmer OS Battambang', 'Battambang', sans-serif;">តម្លៃ</div>
+                                        <div style="font-size: 14.5px; font-weight: 800;">តម្លៃ</div>
                                         <div style="font-size: 11px; opacity: 0.9; font-weight: 600;">(Price)</div>
                                     </div>
                                 </div>
                                 <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px;">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="M16.7 15.3l-.7.7"/></svg>
                                     <div style="text-align: right;">
-                                        <div style="font-size: 14.5px; font-weight: 800; font-family:'SystemKhmerBattambang', 'Khmer OS Battambang', 'Battambang', sans-serif;">តម្លៃក្នុង1{{ price_card.card_unit if price_card else (product.price_card_unit or 'ប្រអប់') }}</div>
+                                        <div style="font-size: 14.5px; font-weight: 800;">តម្លៃក្នុង1{{ price_card.card_unit if price_card else (product.price_card_unit or 'ប្រអប់') }}</div>
                                         <div style="font-size: 11px; opacity: 0.9; font-weight: 600;">(UNIT PRICE)</div>
                                     </div>
                                 </div>

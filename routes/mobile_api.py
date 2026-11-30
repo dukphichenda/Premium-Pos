@@ -1411,6 +1411,7 @@ def mobile_product_detail(pid):
             COALESCE(c.name, 'Uncategorized') as category_name,
             COALESCE(c.color, '#00A3E0') as category_color,
             COALESCE(c.price_table_style, 'classic') as category_price_table_style,
+            c.price_table_font as category_price_table_font,
             COALESCE(l.name, 'Main Warehouse') as default_location_name
         FROM products p
         LEFT JOIN categories c ON p.category_id = c.id
@@ -1649,6 +1650,8 @@ def mobile_product_detail(pid):
                 'standard_uom_display': price_card.get('standard_uom_display') or 'PCS',
                 'notes': price_card.get('notes') or '',
                 'price_table_style': price_card.get('price_table_style') or 'classic',
+                'card_font': price_card.get('card_font') or 'Kantumruy Pro',
+                'card_font_css': price_card.get('card_font_css') or "'Kantumruy Pro', 'Inter', 'Battambang', sans-serif",
                 'dim_str': price_card.get('dim_str') or '',
                 'detail_lines': resolved_detail_lines,
                 'spec_rows': price_card.get('modern_specs_rows') or [],

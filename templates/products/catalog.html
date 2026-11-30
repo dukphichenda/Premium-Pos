@@ -156,7 +156,7 @@ window.prefetchCatalogProduct = function(id, url) {
     width: 100% !important;
     max-width: 680px !important;
     margin: 8px auto !important;
-    font-family:'SystemKhmerBattambang', 'Khmer OS Battambang', 'Battambang', sans-serif !important;
+    font-family: var(--price-card-font, 'Kantumruy Pro', 'Khmer OS Battambang', 'Battambang', sans-serif) !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: space-between !important;
@@ -190,7 +190,7 @@ window.prefetchCatalogProduct = function(id, url) {
     width: 100% !important;
     max-width: 680px !important;
     margin: 8px auto !important;
-    font-family:'SystemKhmerBattambang', 'Khmer OS Battambang', 'Battambang', 'Inter', -apple-system, sans-serif !important;
+    font-family: var(--price-card-font, 'Kantumruy Pro', 'Khmer OS Battambang', 'Battambang', 'Inter', -apple-system, sans-serif) !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: space-between !important;
@@ -5774,11 +5774,23 @@ function changePriceCardColor(color) {
     markFieldDirty('price_card_color', color);
 }
 
+function resolvePriceCardFontCss(font) {
+    const f = (font || 'Kantumruy Pro').trim();
+    if (f.toLowerCase() === 'khmer os battambang') {
+        return "'SystemKhmerBattambang', 'Khmer OS Battambang', 'Battambang', sans-serif";
+    }
+    if (f.toLowerCase() === 'inter' || f.toLowerCase() === 'poppins' || f.toLowerCase() === 'plus jakarta sans') {
+        return `'${f}', 'Kantumruy Pro', 'Battambang', sans-serif`;
+    }
+    return `'${f}', 'Inter', 'Battambang', sans-serif`;
+}
+
 function changePriceCardFont(font) {
     if (!font) return;
     const card = document.getElementById('printablePriceCard');
     if (card) {
-        card.style.setProperty('--price-card-font', "'" + font + "', 'Siemreap', sans-serif");
+        card.setAttribute('data-card-font', font);
+        card.style.setProperty('--price-card-font', resolvePriceCardFontCss(font));
     }
     const selectEl = document.getElementById('priceCardFontSelect');
     if (selectEl) selectEl.value = font;
@@ -7247,12 +7259,14 @@ function renderOffscreenCard(stage, item) {
     const c = item.card;
     const cardColor = c.card_color || '#00A3E0';
     const cardFont = c.card_font || 'Kantumruy Pro';
+    const cardFontCss = c.card_font_css || resolvePriceCardFontCss(cardFont);
     const activeStyle = ((c.price_table_style || item.price_table_style) || 'classic').toLowerCase();
     const unitWord = c.card_unit || 'ប្រអប់';
     const stdBadge = (c.standard_uom_display || (c.standard_uom ? c.standard_uom.replace(/\./g, '').toUpperCase() : (item.standard_uom_display || (item.uom ? item.uom.replace(/\./g, '').toUpperCase() : 'PCS'))));
     
     updateCardColorProperties(stage, cardColor);
-    stage.style.setProperty('--price-card-font', `'${cardFont}', 'Siemreap', sans-serif`);
+    stage.setAttribute('data-card-font', cardFont);
+    stage.style.setProperty('--price-card-font', cardFontCss);
     stage.style.width = '680px';
     stage.style.height = '612px';
     stage.style.aspectRatio = '1 / 0.9';
@@ -7398,14 +7412,14 @@ function renderOffscreenCard(stage, item) {
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
                         <div>
-                            <div style="font-size: 14.5px; font-weight: 800; font-family:'SystemKhmerBattambang', 'Khmer OS Battambang', 'Battambang', sans-serif;">តម្លៃ</div>
+                            <div style="font-size: 14.5px; font-weight: 800;">តម្លៃ</div>
                             <div style="font-size: 11px; opacity: 0.9; font-weight: 600;">(Price)</div>
                         </div>
                     </div>
                     <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px;">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="M16.7 15.3l-.7.7"/></svg>
                         <div style="text-align: right;">
-                            <div style="font-size: 14.5px; font-weight: 800; font-family:'SystemKhmerBattambang', 'Khmer OS Battambang', 'Battambang', sans-serif;">តម្លៃក្នុង1${unitWord}</div>
+                            <div style="font-size: 14.5px; font-weight: 800;">តម្លៃក្នុង1${unitWord}</div>
                             <div style="font-size: 11px; opacity: 0.9; font-weight: 600;">(UNIT PRICE)</div>
                         </div>
                     </div>

@@ -6,7 +6,7 @@
 <!-- Google Fonts for crisp Khmer rendering (Kantumruy Pro, Siemreap, Battambang) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Battambang:wght@400;700&family=Inter:wght@400;500;600;700;800&family=Kantumruy+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600;1,700&family=Siemreap&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Battambang:wght@400;700&family=Content:wght@400;700&family=Dangrek&family=Hanuman:wght@400;700;900&family=Inter:wght@400;500;600;700;800&family=Kantumruy+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600;1,700&family=Koulen&family=Moul&family=Nokora:wght@400;700;900&family=Noto+Sans+Khmer:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Poppins:wght@400;600;700;800&family=Preahvihear&family=Siemreap&family=Suwannaphum:wght@400;700;900&display=swap" rel="stylesheet">
 <!-- html2pdf bundle for client-side PDF export -->
 <script src="{{ url_for('static', filename='js/html2pdf.bundle.min.js') }}"></script>
 <style>
@@ -16,6 +16,13 @@
 :root {
     --price-theme-color: #3B4B64; /* Default slate navy blue matching user reference */
     --price-font-family:'SystemKhmerBattambang', 'Khmer OS Battambang', 'Battambang', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.pl-price-card[data-card-font],
+.pl-price-card[data-card-font] *:not(.pl-card-actions-overlay):not(.pl-card-actions-overlay *),
+.inflow-spec-card[data-card-font],
+.inflow-spec-card[data-card-font] *:not(.pl-card-actions-overlay):not(.pl-card-actions-overlay *) {
+    font-family: var(--price-card-font) !important;
 }
 
 .price-list-page {
@@ -3550,7 +3557,16 @@ let currentViewMode = 'cards'; // Default: 'cards' view matching user request
 let currentSchemeId = {{ (pricing_schemes|selectattr('is_default')|first).id if pricing_schemes and (pricing_schemes|selectattr('is_default')|list) else (pricing_schemes[0].id if pricing_schemes else 100) }};
 let currentUom = 'pack'; // 'pack' | 'case' | 'pcs' | 'auto'
 const GLOBAL_PRICE_TABLE_STYLE = {{ (global_price_table_style or 'classic')|tojson }};
+const GLOBAL_PRICE_TABLE_FONT = {{ (global_price_table_font or 'Kantumruy Pro')|tojson }};
+const PRICE_TABLE_FONT_CSS_MAP = {{ (price_table_font_css_map or {})|tojson }};
 let currentCardStyle = 'auto'; // 'auto' | 'modern' | 'classic'
+
+function resolveItemCardFont(item) {
+    const c = (item && item.card) || {};
+    const fontName = (c.card_font || (item && item.price_table_font) || GLOBAL_PRICE_TABLE_FONT || 'Kantumruy Pro').trim();
+    const fontCss = c.card_font_css || (item && item.price_table_font_css) || PRICE_TABLE_FONT_CSS_MAP[fontName] || `'${fontName}', 'Inter', 'Battambang', sans-serif`;
+    return { name: fontName, css: fontCss };
+}
 
 function onCardStyleChange() {
     const sel = document.getElementById('cardStyleFilter');
@@ -4407,8 +4423,9 @@ function buildClassicCardHtml(item, isSelected) {
             <div class="pl-card-spec-carton">(${item.pcs_case_formatted} PCS/ Carton)</div>
         `;
 
+    const cardFontInfo = resolveItemCardFont(item);
     return `
-        <div class="pl-price-card" id="card-${item.id}" data-id="${item.id}">
+        <div class="pl-price-card" id="card-${item.id}" data-id="${item.id}" data-card-font="${escapeHtml(cardFontInfo.name)}" style="--price-card-font: ${cardFontInfo.css};">
             <!-- Selection Checkbox in Corner -->
             ${buildCardActionOverlayHtml(item, isSelected)}
 
@@ -4535,8 +4552,9 @@ function buildModernCardHtml(item, isSelected) {
             </div>
         `;
 
+    const cardFontInfo = resolveItemCardFont(item);
     return `
-        <div class="pl-price-card modern" id="card-${item.id}" data-id="${item.id}">
+        <div class="pl-price-card modern" id="card-${item.id}" data-id="${item.id}" data-card-font="${escapeHtml(cardFontInfo.name)}" style="--price-card-font: ${cardFontInfo.css};">
             <!-- Selection Checkbox in Corner -->
             ${buildCardActionOverlayHtml(item, isSelected)}
 
@@ -4577,14 +4595,14 @@ function buildModernCardHtml(item, isSelected) {
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
                         <div>
-                            <div style="font-size: 14.5px; font-weight: 800; font-family:'SystemKhmerBattambang', 'Khmer OS Battambang', 'Battambang', sans-serif;">តម្លៃ</div>
+                            <div style="font-size: 14.5px; font-weight: 800;">តម្លៃ</div>
                             <div style="font-size: 11px; opacity: 0.9; font-weight: 600;">(Price)</div>
                         </div>
                     </div>
                     <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px;">
                         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="M16.7 15.3l-.7.7"/></svg>
                         <div style="text-align: right;">
-                            <div style="font-size: 14.5px; font-weight: 800; font-family:'SystemKhmerBattambang', 'Khmer OS Battambang', 'Battambang', sans-serif;">តម្លៃក្នុង1${c.card_unit || 'ចាន'}</div>
+                            <div style="font-size: 14.5px; font-weight: 800;">តម្លៃក្នុង1${c.card_unit || 'ចាន'}</div>
                             <div style="font-size: 11px; opacity: 0.9; font-weight: 600;">(UNIT PRICE)</div>
                         </div>
                     </div>
@@ -4664,8 +4682,9 @@ function buildCuteCardHtml(item, isSelected) {
             </div>
         `;
 
+    const cardFontInfo = resolveItemCardFont(item);
     return `
-        <div class="inflow-spec-card cute" id="card-${item.id}" data-id="${item.id}" style="margin: 0; box-shadow: 0 4px 18px rgba(0,0,0,0.06); position: relative;">
+        <div class="inflow-spec-card cute" id="card-${item.id}" data-id="${item.id}" data-card-font="${escapeHtml(cardFontInfo.name)}" style="--price-card-font: ${cardFontInfo.css}; margin: 0; box-shadow: 0 4px 18px rgba(0,0,0,0.06); position: relative;">
             <!-- Selection Checkbox in Corner -->
             ${buildCardActionOverlayHtml(item, isSelected)}
 
@@ -4856,8 +4875,9 @@ function buildBrownCardHtml(item, isSelected) {
         `;
     }
 
+    const cardFontInfo = resolveItemCardFont(item);
     return `
-        <div class="inflow-spec-card brown" id="card-${item.id}" data-id="${item.id}" style="margin: 0; box-shadow: 0 4px 18px rgba(59, 36, 22, 0.08); position: relative;">
+        <div class="inflow-spec-card brown" id="card-${item.id}" data-id="${item.id}" data-card-font="${escapeHtml(cardFontInfo.name)}" style="--price-card-font: ${cardFontInfo.css}; margin: 0; box-shadow: 0 4px 18px rgba(59, 36, 22, 0.08); position: relative;">
             <!-- Selection Checkbox in Corner -->
             ${buildCardActionOverlayHtml(item, isSelected)}
 
@@ -5083,8 +5103,9 @@ function buildGenZCardHtml(item, isSelected) {
         `;
     }
 
+    const cardFontInfo = resolveItemCardFont(item);
     return `
-        <div class="inflow-spec-card gen_z" id="card-${item.id}" data-id="${item.id}" style="margin: 0; box-shadow: 0 4px 18px rgba(0,0,0,0.06); position: relative;">
+        <div class="inflow-spec-card gen_z" id="card-${item.id}" data-id="${item.id}" data-card-font="${escapeHtml(cardFontInfo.name)}" style="--price-card-font: ${cardFontInfo.css}; margin: 0; box-shadow: 0 4px 18px rgba(0,0,0,0.06); position: relative;">
             <!-- Selection Checkbox in Corner -->
             ${buildCardActionOverlayHtml(item, isSelected)}
 

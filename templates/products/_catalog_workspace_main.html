@@ -181,9 +181,9 @@
                                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
                                 </span>
                                 <select class="inflow-cat-select" id="productCategorySelect" {% if can_edit_product %}onchange="onCategorySelectChange(this)"{% else %}disabled style="background: #F1F5F9; cursor: not-allowed; opacity: 0.9;" title="Category (View Only)"{% endif %}>
-                                    <option value="" data-color="#00A3E0" data-style="{{ global_price_table_style or 'classic' }}">(None)</option>
+                                    <option value="" data-color="#00A3E0" data-style="{{ global_price_table_style or 'classic' }}" data-font="{{ global_price_table_font or 'Kantumruy Pro' }}">(None)</option>
                                     {% for c in categories %}
-                                    <option value="{{ c.id }}" data-color="{{ c.color }}" data-style="{{ c.price_table_style or 'classic' }}" {% if product.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                                    <option value="{{ c.id }}" data-color="{{ c.color }}" data-style="{{ c.price_table_style or 'classic' }}" data-font="{{ c.price_table_font or global_price_table_font or 'Kantumruy Pro' }}" {% if product.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
                                     {% endfor %}
                                 </select>
                             </div>
@@ -1338,13 +1338,29 @@
                         <div class="inflow-style-control-group" title="Change typography font of the price card">
                             <span class="inflow-style-control-lbl">🔤 Font:</span>
                             <select id="priceCardFontSelect" class="inflow-style-select" onchange="changePriceCardFont(this.value)">
-                                <option value="Kantumruy Pro" {% if (price_card.card_font if price_card else product.price_card_font) == 'Kantumruy Pro' or not (price_card.card_font if price_card else product.price_card_font) %}selected{% endif %}>Kantumruy Pro (Modern)</option>
-                                <option value="Battambang" {% if (price_card.card_font if price_card else product.price_card_font) == 'Battambang' %}selected{% endif %}>Battambang (Classic)</option>
-                                <option value="Siemreap" {% if (price_card.card_font if price_card else product.price_card_font) == 'Siemreap' %}selected{% endif %}>Siemreap (Clean)</option>
-                                <option value="Koulen" {% if (price_card.card_font if price_card else product.price_card_font) == 'Koulen' %}selected{% endif %}>Koulen (Bold Display)</option>
-                                <option value="Preahvihear" {% if (price_card.card_font if price_card else product.price_card_font) == 'Preahvihear' %}selected{% endif %}>Preahvihear (Formal)</option>
-                                <option value="Moul" {% if (price_card.card_font if price_card else product.price_card_font) == 'Moul' %}selected{% endif %}>Moul (Traditional)</option>
-                                <option value="Plus Jakarta Sans" {% if (price_card.card_font if price_card else product.price_card_font) == 'Plus Jakarta Sans' %}selected{% endif %}>Plus Jakarta Sans (Sans)</option>
+                                {% set active_card_font = (price_card.card_font if price_card and price_card.card_font else (global_price_table_font or product.price_card_font or 'Kantumruy Pro')) %}
+                                {% if price_table_fonts %}
+                                    {% for f in price_table_fonts %}
+                                    <option value="{{ f.value }}" {% if active_card_font == f.value %}selected{% endif %}>{{ f.label }}</option>
+                                    {% endfor %}
+                                {% else %}
+                                    <option value="Kantumruy Pro" {% if active_card_font == 'Kantumruy Pro' %}selected{% endif %}>Kantumruy Pro (Modern Clean)</option>
+                                    <option value="Khmer OS Battambang" {% if active_card_font == 'Khmer OS Battambang' %}selected{% endif %}>Khmer OS Battambang (System)</option>
+                                    <option value="Battambang" {% if active_card_font == 'Battambang' %}selected{% endif %}>Battambang (Classic Khmer)</option>
+                                    <option value="Siemreap" {% if active_card_font == 'Siemreap' %}selected{% endif %}>Siemreap (Clean Regular)</option>
+                                    <option value="Hanuman" {% if active_card_font == 'Hanuman' %}selected{% endif %}>Hanuman (Rounded Bold)</option>
+                                    <option value="Nokora" {% if active_card_font == 'Nokora' %}selected{% endif %}>Nokora (Geometric)</option>
+                                    <option value="Suwannaphum" {% if active_card_font == 'Suwannaphum' %}selected{% endif %}>Suwannaphum (Traditional)</option>
+                                    <option value="Dangrek" {% if active_card_font == 'Dangrek' %}selected{% endif %}>Dangrek (Bold Headline)</option>
+                                    <option value="Koulen" {% if active_card_font == 'Koulen' %}selected{% endif %}>Koulen (Display Bold)</option>
+                                    <option value="Preahvihear" {% if active_card_font == 'Preahvihear' %}selected{% endif %}>Preahvihear (Stylish Khmer)</option>
+                                    <option value="Moul" {% if active_card_font == 'Moul' %}selected{% endif %}>Moul (Decorative Khmer)</option>
+                                    <option value="Content" {% if active_card_font == 'Content' %}selected{% endif %}>Content (Crisp Body)</option>
+                                    <option value="Noto Sans Khmer" {% if active_card_font == 'Noto Sans Khmer' %}selected{% endif %}>Noto Sans Khmer (Universal)</option>
+                                    <option value="Inter" {% if active_card_font == 'Inter' %}selected{% endif %}>Inter (Modern Sans)</option>
+                                    <option value="Poppins" {% if active_card_font == 'Poppins' %}selected{% endif %}>Poppins (Rounded Sans)</option>
+                                    <option value="Plus Jakarta Sans" {% if active_card_font == 'Plus Jakarta Sans' %}selected{% endif %}>Plus Jakarta Sans (Geometric Sans)</option>
+                                {% endif %}
                             </select>
                         </div>
 
@@ -1430,13 +1446,14 @@
                 </div>
 
                 <!-- The Printable Customer Price Card (Screenshot 1 Authentic Design, Image 2 Modern Design, Image 3 Cute Look) -->
-                <div class="inflow-spec-card {{ active_style }}" id="printablePriceCard" 
+                <div class="inflow-spec-card {{ active_style }}" id="printablePriceCard"
+                     data-card-font="{{ price_card.card_font if price_card else (global_price_table_font or product.price_card_font or 'Kantumruy Pro') }}"
                      style="--price-card-color: {{ price_card.card_color if price_card else (product.price_card_color or '#00A3E0') }}; 
                             --price-card-light: {{ price_card.card_color_light if price_card and price_card.card_color_light else 'rgba(0, 163, 224, 0.08)' }}; 
                             --price-card-badge-bg: {{ price_card.card_color_badge_bg if price_card and price_card.card_color_badge_bg else 'rgba(0, 163, 224, 0.12)' }}; 
                             --price-card-border: {{ price_card.card_color_border if price_card and price_card.card_color_border else 'rgba(0, 163, 224, 0.22)' }}; 
                             --price-card-dark: {{ price_card.card_color_dark if price_card and price_card.card_color_dark else '#025239' }}; 
-                            --price-card-font: {{ price_card.card_font if price_card else (product.price_card_font or 'Kantumruy Pro') }}, 'Siemreap', sans-serif;">
+                            --price-card-font: {{ price_card.card_font_css if price_card and price_card.card_font_css else "'Kantumruy Pro', 'Inter', 'Battambang', sans-serif" }};">
                     
                     <!-- CLASSIC CARD CONTENT (Screenshot 1 Authentic Design) -->
                     <div id="cardContentClassic" style="display: {{ 'block' if active_style == 'classic' else 'none' }};">
@@ -1670,14 +1687,14 @@
                                 <div style="display: flex; align-items: center; gap: 8px;">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
                                     <div>
-                                        <div style="font-size: 14.5px; font-weight: 800; font-family: 'Kantumruy Pro', sans-serif;">តម្លៃ</div>
+                                        <div style="font-size: 14.5px; font-weight: 800;">តម្លៃ</div>
                                         <div style="font-size: 11px; opacity: 0.9; font-weight: 600;">(Price)</div>
                                     </div>
                                 </div>
                                 <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px;">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="M16.7 15.3l-.7.7"/></svg>
                                     <div style="text-align: right;">
-                                        <div style="font-size: 14.5px; font-weight: 800; font-family: 'Kantumruy Pro', sans-serif;">តម្លៃក្នុង1<span class="card-unit-label">{{ price_card.card_unit if price_card else (product.price_card_unit or 'ប្រអប់') }}</span></div>
+                                        <div style="font-size: 14.5px; font-weight: 800;">តម្លៃក្នុង1<span class="card-unit-label">{{ price_card.card_unit if price_card else (product.price_card_unit or 'ប្រអប់') }}</span></div>
                                         <div style="font-size: 11px; opacity: 0.9; font-weight: 600;">(UNIT PRICE)</div>
                                     </div>
                                 </div>
