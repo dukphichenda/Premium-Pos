@@ -1331,12 +1331,14 @@
             });
             const data = await resp.json();
             if (data.success) {
+                saveExpenseScrollState(true);
                 window.location.reload();
             } else {
                 alert("Error: " + (data.error || "Failed to add expense"));
             }
         } catch (err) {
             console.error(err);
+            saveExpenseScrollState(true);
             window.location.reload();
         }
     }
@@ -1368,12 +1370,14 @@
             });
             const data = await resp.json();
             if (data.success) {
+                saveExpenseScrollState(false);
                 window.location.reload();
             } else {
                 alert("Error: " + (data.error || "Failed to add media receipt"));
             }
         } catch (err) {
             console.error(err);
+            saveExpenseScrollState(false);
             window.location.reload();
         }
     }
@@ -1388,12 +1392,14 @@
             });
             const data = await resp.json();
             if (data.success) {
+                saveExpenseScrollState(false);
                 window.location.reload();
             } else {
                 alert("Error: " + (data.error || "Failed to delete"));
             }
         } catch (err) {
             console.error(err);
+            saveExpenseScrollState(false);
             window.location.reload();
         }
     }
@@ -1973,6 +1979,7 @@
             const res = await resp.json();
             if (res.success) {
                 isSheetDirty = false;
+                saveExpenseScrollState(false);
                 window.location.reload();
             } else {
                 alert("Error: " + res.error);
@@ -1982,11 +1989,74 @@
         }
     }
 
+    const EXPENSE_SCROLL_KEY = 'inflow_monthly_expense_scroll_v1';
+
+    function saveExpenseScrollState(focusQuickItem = false) {
+        try {
+            const tblWrap = document.querySelector('.expense-table-wrapper');
+            const mainWrap = document.querySelector('.main-content');
+            const tblTop = tblWrap ? tblWrap.scrollTop : 0;
+            const wasAtBottom = tblWrap
+                ? (tblWrap.scrollTop + tblWrap.clientHeight >= tblWrap.scrollHeight - 40)
+                : false;
+            sessionStorage.setItem(EXPENSE_SCROLL_KEY, JSON.stringify({
+                url: window.location.pathname + window.location.search,
+                winY: window.scrollY || document.documentElement.scrollTop || 0,
+                mainY: mainWrap ? mainWrap.scrollTop : 0,
+                tblTop: tblTop,
+                wasAtBottom: wasAtBottom,
+                focusQuickItem: !!focusQuickItem,
+                ts: Date.now()
+            }));
+        } catch (e) {}
+    }
+
+    function restoreExpenseScrollState() {
+        try {
+            const raw = sessionStorage.getItem(EXPENSE_SCROLL_KEY);
+            if (!raw) return;
+            sessionStorage.removeItem(EXPENSE_SCROLL_KEY);
+            const saved = JSON.parse(raw);
+            if (!saved || (Date.now() - (saved.ts || 0)) > 15000) return;
+            if (saved.url !== (window.location.pathname + window.location.search)) return;
+
+            const applyScroll = () => {
+                const tblWrap = document.querySelector('.expense-table-wrapper');
+                if (tblWrap) {
+                    tblWrap.scrollTop = saved.wasAtBottom ? tblWrap.scrollHeight : (saved.tblTop || 0);
+                }
+                const mainWrap = document.querySelector('.main-content');
+                if (mainWrap && saved.mainY) {
+                    mainWrap.scrollTop = saved.mainY;
+                }
+                if (saved.winY) {
+                    window.scrollTo(0, saved.winY);
+                }
+                if (saved.focusQuickItem) {
+                    const qi = document.getElementById('quickItem');
+                    if (qi) {
+                        try { qi.focus({ preventScroll: true }); } catch (e) {}
+                    }
+                }
+            };
+
+            applyScroll();
+            requestAnimationFrame(applyScroll);
+            setTimeout(applyScroll, 80);
+        } catch (e) {}
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
+        // Restore exact page + expense table scroll position after adding/editing/deleting a row
+        restoreExpenseScrollState();
+
         // Reset dirty flag on any form submission so submission isn't blocked
         document.querySelectorAll('form').forEach(form => {
             form.addEventListener('submit', () => {
                 isSheetDirty = false;
+                if (form.id !== 'quickExpenseForm') {
+                    saveExpenseScrollState(false);
+                }
             });
         });
 
