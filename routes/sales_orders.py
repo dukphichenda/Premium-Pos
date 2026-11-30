@@ -4422,6 +4422,13 @@ def print_invoice(id):
         if label_style not in ('standard', 'simple'):
             label_style = 'standard'
 
+        try:
+            rows_per_page = max(1, min(6, int(request.args.get('rows') or 1)))
+        except (ValueError, TypeError):
+            rows_per_page = 1
+        if rows_per_page > 1:
+            label_style = 'simple'
+
         return render_template('sales/delivery_label_print.html',
                                order=order,
                                lines=lines,
@@ -4433,7 +4440,8 @@ def print_invoice(id):
                                package_count=package_count,
                                delivery_notes=delivery_notes,
                                product_cost=product_cost,
-                               label_style=label_style)
+                               label_style=label_style,
+                               rows_per_page=rows_per_page)
 
     return render_template('sales/invoice_print.html',
                            order=order,

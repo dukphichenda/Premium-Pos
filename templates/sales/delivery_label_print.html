@@ -456,6 +456,131 @@
             font-family: 'JetBrains Mono', sans-serif;
         }
 
+        /* Multi-Row Per Page Layout (Simple Style: 2..6 rows fit cleanly in 80x100mm) */
+        .simple-multi-sheet {
+            width: 100%;
+            height: 100%;
+            display: grid;
+            gap: 0;
+            background: #FFFFFF;
+        }
+        .simple-multi-sheet.rows-2 { grid-template-rows: repeat(2, 1fr); }
+        .simple-multi-sheet.rows-3 { grid-template-rows: repeat(3, 1fr); }
+        .simple-multi-sheet.rows-4 { grid-template-rows: repeat(4, 1fr); }
+        .simple-multi-sheet.rows-5 { grid-template-rows: repeat(5, 1fr); }
+        .simple-multi-sheet.rows-6 { grid-template-rows: repeat(6, 1fr); }
+
+        .simple-row-slot {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+            padding: 1.2mm 0;
+            border-bottom: 1.5px dashed #000000;
+        }
+        .simple-row-slot:first-child { padding-top: 0; }
+        .simple-row-slot:last-child { padding-bottom: 0; border-bottom: none; }
+        .simple-row-slot.empty-slot { visibility: hidden; border-bottom: none; }
+
+        .simple-strip {
+            flex: 1;
+            min-height: 0;
+            border: 2px solid #000000;
+            display: flex;
+            align-items: stretch;
+            justify-content: space-between;
+            background: #FFFFFF;
+            overflow: hidden;
+        }
+        .simple-strip-left {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 3px 6px;
+            gap: 2px;
+        }
+        .simple-strip-name {
+            font-weight: 900;
+            color: #000000;
+            line-height: 1.15;
+            word-break: break-word;
+            overflow: hidden;
+        }
+        .simple-strip-phone {
+            font-weight: 900;
+            color: #000000;
+            font-family: 'JetBrains Mono', 'Kantumruy Pro', 'Khmer OS Content', Arial, sans-serif;
+            line-height: 1.05;
+            white-space: nowrap;
+        }
+        .simple-strip-case {
+            flex-shrink: 0;
+            border-left: 2px solid #000000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-width: 21mm;
+            background: #FFFFFF;
+        }
+        .simple-strip-case-head {
+            width: 100%;
+            background: #000000;
+            color: #FFFFFF;
+            text-align: center;
+            font-size: 7.5px;
+            font-weight: 800;
+            padding: 1px 3px;
+            text-transform: uppercase;
+        }
+        .simple-strip-case-val {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'JetBrains Mono', sans-serif;
+            font-weight: 900;
+            color: #000000;
+            padding: 2px 5px;
+            white-space: nowrap;
+        }
+
+        /* Exact per-row-count typography scaling */
+        .rows-2 .simple-strip-left { padding: 6px 8px; gap: 6px; }
+        .rows-2 .simple-strip-name { font-size: 17px; }
+        .rows-2 .simple-strip-phone { font-size: 17px; border: 1.8px dashed #000000; padding: 3px 6px; display: inline-block; align-self: flex-start; }
+        .rows-2 .simple-strip-case { min-width: 22mm; }
+        .rows-2 .simple-strip-case-head { font-size: 8.5px; padding: 2px 3px; }
+        .rows-2 .simple-strip-case-val { font-size: 22px; }
+
+        .rows-3 .simple-strip-left { padding: 4px 7px; gap: 4px; }
+        .rows-3 .simple-strip-name { font-size: 14.5px; }
+        .rows-3 .simple-strip-phone { font-size: 15px; }
+        .rows-3 .simple-strip-case { min-width: 20mm; }
+        .rows-3 .simple-strip-case-val { font-size: 18px; }
+
+        .rows-4 .simple-strip-left { padding: 3px 6px; gap: 2px; }
+        .rows-4 .simple-strip-name { font-size: 12.5px; }
+        .rows-4 .simple-strip-phone { font-size: 13.5px; }
+        .rows-4 .simple-strip-case { min-width: 19mm; }
+        .rows-4 .simple-strip-case-val { font-size: 16px; }
+
+        .rows-5 .simple-strip-left { padding: 2px 5px; gap: 1px; }
+        .rows-5 .simple-strip-name { font-size: 11px; }
+        .rows-5 .simple-strip-phone { font-size: 12px; }
+        .rows-5 .simple-strip-case { min-width: 17.5mm; }
+        .rows-5 .simple-strip-case-head { font-size: 6.5px; }
+        .rows-5 .simple-strip-case-val { font-size: 14px; }
+
+        .rows-6 .simple-strip-left { padding: 1.5px 5px; gap: 1px; }
+        .rows-6 .simple-strip-name { font-size: 10px; line-height: 1.1; }
+        .rows-6 .simple-strip-phone { font-size: 11px; }
+        .rows-6 .simple-strip-case { min-width: 16.5mm; }
+        .rows-6 .simple-strip-case-head { font-size: 6px; padding: 0.5px 2px; }
+        .rows-6 .simple-strip-case-val { font-size: 12.5px; }
+
         /* Print Media Styles */
         @media print {
             body {
@@ -542,6 +667,14 @@
                 <option value="standard" {% if label_style != 'simple' %}selected{% endif %}>Standard (Default)</option>
                 <option value="simple" {% if label_style == 'simple' %}selected{% endif %}>Simple (Name, Phone, Case)</option>
             </select>
+
+            <!-- Rows Per Page Selector -->
+            <label style="font-size: 11.5px; color: #94A3B8; margin-left: 6px;">Rows/Page:</label>
+            <select id="rowsPerPageSelect" class="tb-select" onchange="onRowsPerPageChange()" style="font-weight: 800; width: 58px; text-align: center;">
+                {% for r_opt in range(1, 7) %}
+                <option value="{{ r_opt }}" {% if (rows_per_page or 1) == r_opt %}selected{% endif %}>{{ r_opt }}</option>
+                {% endfor %}
+            </select>
             
             <!-- Delivery Service Selector -->
             <label style="font-size: 11.5px; color: #94A3B8; margin-left: 6px;">Carrier:</label>
@@ -597,6 +730,35 @@
 
     <!-- Canvas Preview Workspace -->
     <main class="preview-workspace" id="labelsWorkspace">
+        {% set rpp = rows_per_page or 1 %}
+        {% if label_style == 'simple' and rpp > 1 %}
+            {% set total_sheets = ((package_count + rpp - 1) // rpp) %}
+            {% for s_idx in range(total_sheets) %}
+            <div class="label-page" data-sheet-index="{{ s_idx + 1 }}">
+                <div class="simple-multi-sheet rows-{{ rpp }}">
+                    {% for slot in range(rpp) %}
+                        {% set c_num = s_idx * rpp + slot + 1 %}
+                        {% if c_num <= package_count %}
+                        <div class="simple-row-slot">
+                            <div class="simple-strip">
+                                <div class="simple-strip-left">
+                                    <div class="simple-strip-name">{{ order.customer_name or order.customer_contact or 'អតិថិជន (Customer)' }}</div>
+                                    <div class="simple-strip-phone labelReceiverPhoneDisplay-{{ c_num }}">📞 {{ order.customer_phone or 'គ្មានលេខទូរស័ព្ទ' }}</div>
+                                </div>
+                                <div class="simple-strip-case">
+                                    <div class="simple-strip-case-head">កេសទី / CASE</div>
+                                    <div class="simple-strip-case-val labelCaseDisplay-{{ c_num }}">{{ c_num }} / {{ package_count }}</div>
+                                </div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="simple-row-slot empty-slot"></div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
         {% for c_num in range(1, package_count + 1) %}
         <div class="label-page" data-case-index="{{ c_num }}">
             {% if label_style == 'simple' %}
@@ -704,6 +866,7 @@
             {% endif %}
         </div>
         {% endfor %}
+        {% endif %}
     </main>
 
     <!-- Modal: Add Delivery Service -->
@@ -739,10 +902,27 @@
         let currentTotalCases = {{ package_count }};
         let currentProductCost = {{ product_cost }};
         let currentLabelStyle = {{ (label_style or 'standard')|tojson }};
+        let currentRowsPerPage = {{ rows_per_page or 1 }};
 
         function onLabelStyleChange() {
             const sel = document.getElementById('labelStyleSelect');
             currentLabelStyle = (sel && sel.value === 'simple') ? 'simple' : 'standard';
+            if (currentLabelStyle === 'standard' && currentRowsPerPage > 1) {
+                currentRowsPerPage = 1;
+                const rSel = document.getElementById('rowsPerPageSelect');
+                if (rSel) rSel.value = '1';
+            }
+            regenerateStickers(currentTotalCases);
+        }
+
+        function onRowsPerPageChange() {
+            const rSel = document.getElementById('rowsPerPageSelect');
+            currentRowsPerPage = Math.max(1, Math.min(6, parseInt(rSel ? rSel.value : '1', 10) || 1));
+            if (currentRowsPerPage > 1 && currentLabelStyle !== 'simple') {
+                currentLabelStyle = 'simple';
+                const sSel = document.getElementById('labelStyleSelect');
+                if (sSel) sSel.value = 'simple';
+            }
             regenerateStickers(currentTotalCases);
         }
 
@@ -833,6 +1013,42 @@
 
             const workspace = document.getElementById('labelsWorkspace');
             let html = '';
+
+            if (currentLabelStyle === 'simple' && currentRowsPerPage > 1) {
+                const rpp = currentRowsPerPage;
+                const totalSheets = Math.ceil(totalCount / rpp);
+                for (let s = 0; s < totalSheets; s++) {
+                    let slotsHtml = '';
+                    for (let slot = 0; slot < rpp; slot++) {
+                        const c = s * rpp + slot + 1;
+                        if (c <= totalCount) {
+                            slotsHtml += `
+                            <div class="simple-row-slot">
+                                <div class="simple-strip">
+                                    <div class="simple-strip-left">
+                                        <div class="simple-strip-name">${customerName}</div>
+                                        <div class="simple-strip-phone labelReceiverPhoneDisplay-${c}">📞 ${customerPhone}</div>
+                                    </div>
+                                    <div class="simple-strip-case">
+                                        <div class="simple-strip-case-head">កេសទី / CASE</div>
+                                        <div class="simple-strip-case-val labelCaseDisplay-${c}">${c} / ${totalCount}</div>
+                                    </div>
+                                </div>
+                            </div>`;
+                        } else {
+                            slotsHtml += `<div class="simple-row-slot empty-slot"></div>`;
+                        }
+                    }
+                    html += `
+                    <div class="label-page" data-sheet-index="${s + 1}">
+                        <div class="simple-multi-sheet rows-${rpp}">
+                            ${slotsHtml}
+                        </div>
+                    </div>`;
+                }
+                workspace.innerHTML = html;
+                return;
+            }
 
             for (let c = 1; c <= totalCount; c++) {
                 if (currentLabelStyle === 'simple') {
