@@ -4418,12 +4418,18 @@ def print_invoice(id):
         override_sender = (request.args.get('sender') or request.args.get('sender_phone') or '').strip()
         sender_phone = override_sender if override_sender else '010 26 47 31'
 
-        label_style = (request.args.get('style') or 'standard').strip().lower()
-        if label_style not in ('standard', 'simple'):
-            label_style = 'standard'
+        prefs = _get_label_preferences()
+        req_style = (request.args.get('style') or '').strip().lower()
+        label_style = req_style if req_style in ('standard', 'modern', 'simple') else prefs['default_style']
 
+        raw_rows = request.args.get('rows')
         try:
-            rows_per_page = max(1, min(6, int(request.args.get('rows') or 1)))
+            if raw_rows is not None:
+                rows_per_page = max(1, min(6, int(raw_rows)))
+            elif label_style == 'simple':
+                rows_per_page = prefs['default_rows']
+            else:
+                rows_per_page = 1
         except (ValueError, TypeError):
             rows_per_page = 1
         if rows_per_page > 1:
@@ -5627,6 +5633,63 @@ def _ensure_delivery_services():
     return [dict(s) for s in services]
 
 
+def _get_label_preferences():
+    """Returns persisted default delivery label style ('standard'|'modern'|'simple') and default rows per page."""
+    try:
+        row = query_one("SELECT default_style, default_rows FROM delivery_label_preferences WHERE id = 1")
+        if row:
+            st = (row.get('default_style') or 'standard').strip().lower()
+            if st not in ('standard', 'modern', 'simple'):
+                st = 'standard'
+            rpp = max(1, min(6, int(row.get('default_rows') or 1)))
+            return {'default_style': st, 'default_rows': rpp}
+    except Exception:
+        pass
+    return {'default_style': 'standard', 'default_rows': 1}
+
+
+def _save_label_preferences(style, rows_per_page=1):
+    st = (style or 'standard').strip().lower()
+    if st not in ('standard', 'modern', 'simple'):
+        st = 'standard'
+    rpp = max(1, min(6, int(rows_per_page or 1))) if st == 'simple' else 1
+    execute("""
+        CREATE TABLE IF NOT EXISTS delivery_label_preferences (
+            id INTEGER PRIMARY KEY,
+            default_style VARCHAR(30) NOT NULL DEFAULT 'standard',
+            default_rows INTEGER NOT NULL DEFAULT 1,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+    execute("""
+        INSERT INTO delivery_label_preferences (id, default_style, default_rows, updated_at)
+        VALUES (1, %s, %s, CURRENT_TIMESTAMP)
+        ON CONFLICT (id) DO UPDATE SET
+            default_style = EXCLUDED.default_style,
+            default_rows = EXCLUDED.default_rows,
+            updated_at = CURRENT_TIMESTAMP;
+    """, (st, rpp))
+    return {'default_style': st, 'default_rows': rpp}
+
+
+@sales_orders_bp.route('/api/delivery-labels/default-style', methods=['POST'])
+def api_set_default_label_style():
+    data = request.get_json(silent=True) or request.form
+    style = (data.get('style') or 'standard').strip().lower()
+    if style not in ('standard', 'modern', 'simple'):
+        return jsonify({'success': False, 'message': 'Invalid label style'}), 400
+    try:
+        rows_per_page = max(1, min(6, int(data.get('rows_per_page') or 1)))
+    except (ValueError, TypeError):
+        rows_per_page = 1
+    try:
+        saved = _save_label_preferences(style, rows_per_page)
+        return jsonify({'success': True, **saved})
+    except Exception as e:
+        logger.error(f"Error saving default label style: {e}")
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
 def _detect_carrier_from_order(order, lines, delivery_services):
     """
     Auto-detects the delivery carrier from order line items (highest priority)
@@ -5736,6 +5799,7 @@ def province_label_station():
         )
 
     delivery_services = _ensure_delivery_services()
+    label_prefs = _get_label_preferences()
     company = query_one("SELECT * FROM companies LIMIT 1") or {'name': 'inFlow Premium'}
     sender_phone = '010 26 47 31'
 
@@ -5747,6 +5811,8 @@ def province_label_station():
         is_label_printer=(user_role == 'label_printer'),
         can_return_erp=(user_role != 'label_printer'),
         sender_phone=sender_phone,
+        default_label_style=label_prefs['default_style'],
+        default_rows_per_page=label_prefs['default_rows'],
         company=company
     )
 
