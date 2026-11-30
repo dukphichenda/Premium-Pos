@@ -2729,7 +2729,7 @@
                     <span>SAVE &amp; PRINT DELIVERY LABEL (80×100MM)</span>
                 </button>
                 <div class="btn-sec-row">
-                    <button type="button" class="btn-sec" onclick="saveAndOpenLabel(false)">👁️ Preview / PDF / JPG</button>
+                    <button type="button" class="btn-sec" onclick="saveAndOpenLabel(false)">📄 Export PDF / JPG</button>
                     <button type="button" class="btn-sec" onclick="saveShippingOnly()">💾 Save Info Only</button>
                 </div>
             </div>
@@ -3489,21 +3489,85 @@
         }
     }
 
-    async function saveAndOpenLabel(autoPrint) {
+    function printUrlDirectly(url, onDone) {
+        let frame = document.getElementById('directLabelPrintFrame');
+        if (frame) {
+            frame.remove();
+        }
+        frame = document.createElement('iframe');
+        frame.id = 'directLabelPrintFrame';
+        frame.setAttribute('aria-hidden', 'true');
+        frame.style.cssText = 'position:fixed; right:0; bottom:0; width:80mm; height:100mm; border:0; opacity:0; pointer-events:none; z-index:-1;';
+
+        let triggered = false;
+        const finish = () => {
+            if (onDone) {
+                const cb = onDone;
+                onDone = null;
+                cb();
+            }
+        };
+
+        frame.onload = function() {
+            if (triggered) return;
+            triggered = true;
+            const doPrint = () => {
+                try {
+                    if (frame.contentWindow) {
+                        frame.contentWindow.focus();
+                        frame.contentWindow.print();
+                    }
+                } catch (e) {
+                    console.error('Direct print failed, falling back to popup:', e);
+                    window.open(url + '&autoprint=1', '_blank');
+                } finally {
+                    finish();
+                }
+            };
+            try {
+                const doc = frame.contentDocument;
+                if (doc && doc.fonts && doc.fonts.ready) {
+                    doc.fonts.ready.then(() => setTimeout(doPrint, 120)).catch(() => setTimeout(doPrint, 200));
+                } else {
+                    setTimeout(doPrint, 250);
+                }
+            } catch (e) {
+                setTimeout(doPrint, 250);
+            }
+        };
+
+        // Safety fallback if onload takes too long
+        setTimeout(() => {
+            if (!triggered) finish();
+        }, 6000);
+
+        document.body.appendChild(frame);
+        frame.src = url;
+    }
+
+    async function saveAndOpenLabel(directPrint) {
         if (!state.selectedOrder) return;
         const orderId = state.selectedOrder.id;
         const payload = getShippingPayload();
         const btn = document.getElementById('btnPrintLabel');
-        btn.disabled = true;
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            if (directPrint) {
+                btn.innerHTML = '<span>⏳</span><span>PREPARING PRINT...</span>';
+            }
+        }
 
         try {
             await persistShipping(orderId, payload);
         } catch (err) {
             showToast(err.message || 'Could not save shipping details', 'error');
-            btn.disabled = false;
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
             return;
         }
-        btn.disabled = false;
 
         const senderInput = document.getElementById('inputSenderPhone');
         const senderVal = (senderInput ? senderInput.value.trim() : '') || DEFAULT_SENDER_PHONE;
@@ -3520,18 +3584,31 @@
             cost: payload.cod_amount.toFixed(2),
             sender: senderVal
         });
-        if (autoPrint) {
-            qs.set('autoprint', '1');
+
+        if (directPrint) {
+            qs.set('_t', String(Date.now()));
             markOrderPrinted(orderId);
+            const url = `/sales/${orderId}/print?` + qs.toString();
+            printUrlDirectly(url, () => {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
+            });
+            return;
         }
 
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+        }
         const url = `/sales/${orderId}/print?` + qs.toString();
         const win = window.open(url, 'inflow_delivery_label_print', 'width=980,height=780,scrollbars=yes,resizable=yes');
         if (!win) {
             window.location.href = url;
         } else {
             win.focus();
-            showToast(autoPrint ? 'Opening 80×100mm label print dialog...' : 'Opening label preview...', 'success');
+            showToast('Opening PDF / JPG export window...', 'success');
         }
     }
 
