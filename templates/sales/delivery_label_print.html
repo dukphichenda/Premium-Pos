@@ -661,13 +661,15 @@
         .modern-frame {
             width: 100%;
             height: 100%;
+            border: 2.2px solid #000000;
+            border-radius: 12px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            padding: 0.8mm 1mm;
+            padding: 1.5mm 1.8mm;
             background: #FFFFFF;
             color: #000000;
-            gap: 3px;
+            gap: 2.5px;
         }
         .md-carrier-pill {
             background: #000000;
@@ -1195,7 +1197,20 @@
                     </div>
                 </div>
 
-                <!-- 5. CASE & PRODUCT COST CARDS -->
+                <!-- 5. SENDER PILL BAR (BELOW RECEIVER) -->
+                <div class="md-sender-card">
+                    <span class="md-sender-left">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+                        <span class="md-sender-label">អ្នកផ្ញើ / SENDER:</span>
+                    </span>
+                    <span class="md-vdiv"></span>
+                    <span class="md-sender-right">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
+                        <span class="md-sender-phone labelSenderModern-{{ c_num }}">{{ sender_phone or '010 26 47 31' }}</span>
+                    </span>
+                </div>
+
+                <!-- 6. CASE & PRODUCT COST CARDS -->
                 <div class="md-metrics-grid">
                     <div class="md-metric-card">
                         <span class="md-metric-icon">
@@ -1215,19 +1230,6 @@
                             <div class="md-metric-val productCostModern-{{ c_num }}">${{ '%.2f'|format(product_cost) }}</div>
                         </div>
                     </div>
-                </div>
-
-                <!-- 6. SENDER PILL BAR -->
-                <div class="md-sender-card">
-                    <span class="md-sender-left">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-                        <span class="md-sender-label">អ្នកផ្ញើ / SENDER:</span>
-                    </span>
-                    <span class="md-vdiv"></span>
-                    <span class="md-sender-right">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
-                        <span class="md-sender-phone labelSenderModern-{{ c_num }}">{{ sender_phone or '010 26 47 31' }}</span>
-                    </span>
                 </div>
 
                 <!-- 7. ROUNDED BLACK FRAGILE BANNER -->
@@ -1286,7 +1288,19 @@
                     </div>
                 </div>
 
-                <!-- 5. CASE COUNT & PRODUCT COST (Product Cost in USD Only, NO KHR) -->
+                <!-- 5. SENDER (BELOW RECEIVER) -->
+                <div class="sender-row">
+                    <div class="sender-badge-col">
+                        <span class="sender-badge">អ្នកផ្ញើ / SENDER:</span>
+                    </div>
+                    <div class="sender-phone-box">
+                        <div class="sender-phone labelSenderPhoneDisplay-{{ c_num }}">
+                            ☎ {{ sender_phone or (inv_settings.phone or company.phone or '010 26 47 31').split('/')[0].split('\\')[0].strip() }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 6. CASE COUNT & PRODUCT COST (Product Cost in USD Only, NO KHR) -->
                 <div class="info-grid">
                     <div class="grid-cell">
                         <div class="cell-label">កេសទី / CASE</div>
@@ -1298,18 +1312,6 @@
                         <div class="cell-label" style="background: #000; color: #fff; padding: 1px 0;">តម្លៃទំនិញ / PRODUCT COST</div>
                         <div class="cell-value-cost productCostDisplay-{{ c_num }}">
                             ${{ '%.2f'|format(product_cost) }}
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 6. SENDER (NO NAME OF SENDER, BIG & CLEAR AS RECEIVER) -->
-                <div class="sender-row">
-                    <div class="sender-badge-col">
-                        <span class="sender-badge">អ្នកផ្ញើ / SENDER:</span>
-                    </div>
-                    <div class="sender-phone-box">
-                        <div class="sender-phone labelSenderPhoneDisplay-{{ c_num }}">
-                            ☎ {{ sender_phone or (inv_settings.phone or company.phone or '010 264 731').split('/')[0].split('\\')[0].strip() }}
                         </div>
                     </div>
                 </div>
@@ -1609,6 +1611,17 @@
                                     <span class="md-receiver-phone${longCls} labelReceiverModern-${c}">${customerPhone}</span>
                                 </div>
                             </div>
+                            <div class="md-sender-card">
+                                <span class="md-sender-left">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+                                    <span class="md-sender-label">អ្នកផ្ញើ / SENDER:</span>
+                                </span>
+                                <span class="md-vdiv"></span>
+                                <span class="md-sender-right">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
+                                    <span class="md-sender-phone labelSenderModern-${c}">${senderPhone}</span>
+                                </span>
+                            </div>
                             <div class="md-metrics-grid">
                                 <div class="md-metric-card">
                                     <span class="md-metric-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M21 16.5c0 .38-.21.71-.53.88l-7.9 4.44c-.16.12-.36.18-.57.18s-.41-.06-.57-.18l-7.9-4.44A.991.991 0 013 16.5v-9c0-.38.21-.71.53-.88l7.9-4.44c.16-.12.36-.18.57-.18s.41.06.57.18l7.9 4.44c.32.17.53.5.53.88v9zM12 4.15L6.04 7.5 12 10.85l5.96-3.35L12 4.15z"/></svg></span>
@@ -1624,17 +1637,6 @@
                                         <div class="md-metric-val productCostModern-${c}">$${cost.toFixed(2)}</div>
                                     </div>
                                 </div>
-                            </div>
-                            <div class="md-sender-card">
-                                <span class="md-sender-left">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-                                    <span class="md-sender-label">អ្នកផ្ញើ / SENDER:</span>
-                                </span>
-                                <span class="md-vdiv"></span>
-                                <span class="md-sender-right">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
-                                    <span class="md-sender-phone labelSenderModern-${c}">${senderPhone}</span>
-                                </span>
                             </div>
                             <div class="md-fragile-pill">
                                 <span style="display:flex; align-items:center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg></span>
@@ -1676,6 +1678,14 @@
                                 <div class="receiver-phone labelReceiverPhoneDisplay-${c}">📞 ${customerPhone}</div>
                             </div>
                         </div>
+                        <div class="sender-row">
+                            <div class="sender-badge-col">
+                                <span class="sender-badge">អ្នកផ្ញើ / SENDER:</span>
+                            </div>
+                            <div class="sender-phone-box">
+                                <div class="sender-phone labelSenderPhoneDisplay-${c}">☎ ${senderPhone}</div>
+                            </div>
+                        </div>
                         <div class="info-grid">
                             <div class="grid-cell">
                                 <div class="cell-label">កេសទី / CASE</div>
@@ -1684,14 +1694,6 @@
                             <div class="grid-cell" id="productCostCell-${c}">
                                 <div class="cell-label" style="background: #000; color: #fff; padding: 1px 0;">តម្លៃទំនិញ / PRODUCT COST</div>
                                 <div class="cell-value-cost">$${cost.toFixed(2)}</div>
-                            </div>
-                        </div>
-                        <div class="sender-row">
-                            <div class="sender-badge-col">
-                                <span class="sender-badge">អ្នកផ្ញើ / SENDER:</span>
-                            </div>
-                            <div class="sender-phone-box">
-                                <div class="sender-phone labelSenderPhoneDisplay-${c}">☎ ${senderPhone}</div>
                             </div>
                         </div>
                         <div>
