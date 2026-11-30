@@ -5721,36 +5721,80 @@ def api_delivery_label_orders():
         where_clauses.append("so.order_date >= CURRENT_DATE - INTERVAL '30 days'")
 
     if q:
-        strip_chars = ' \t\r\n!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~។៕៖ៗ'
         strip_re = r'[\s!"#$%&\'()*+,\-./:;<=>?@\[\\\]^_`{|}~។៕៖ៗ]+'
         q_clean = re.sub(strip_re, '', q).lower()
         raw_tokens = [re.sub(strip_re, '', t).lower() for t in re.split(r'[\s]+', q) if t.strip()]
         tokens = [t for t in raw_tokens if t]
 
-        haystack_expr = (
-            "TRANSLATE(LOWER(CONCAT_WS(' ', "
-            "so.order_number, c.name, so.customer_contact, "
-            "so.customer_phone, c.phone, "
-            "so.customer_address, so.destination_province, so.carrier, "
-            "COALESCE(b.code, 'HQ')"
-            ")), %s, '')"
+        # Must match idx_so_label_search_trgm & idx_cust_label_search_trgm literal expression identically (%% escapes % for psycopg2)
+        pg_strip_lit = """' !"#$%%&''()*+,-./:;<=>?@[\\]^_`{|}~។៕៖ៗ'"""
+        so_norm = (
+            "TRANSLATE(LOWER("
+            "COALESCE(order_number, '') || ' ' || "
+            "COALESCE(customer_contact, '') || ' ' || "
+            "COALESCE(customer_phone, '') || ' ' || "
+            "COALESCE(customer_address, '') || ' ' || "
+            "COALESCE(destination_province, '') || ' ' || "
+            "COALESCE(carrier, '')"
+            f"), {pg_strip_lit}, '')"
+        )
+        cust_norm = (
+            "TRANSLATE(LOWER("
+            "COALESCE(c2.name, '') || ' ' || "
+            "COALESCE(c2.phone, '') || ' ' || "
+            "COALESCE(c2.contact_name, '')"
+            f"), {pg_strip_lit}, '')"
+        )
+        so_norm_outer = (
+            "TRANSLATE(LOWER("
+            "COALESCE(so.order_number, '') || ' ' || "
+            "COALESCE(so.customer_contact, '') || ' ' || "
+            "COALESCE(so.customer_phone, '') || ' ' || "
+            "COALESCE(so.customer_address, '') || ' ' || "
+            "COALESCE(so.destination_province, '') || ' ' || "
+            "COALESCE(so.carrier, '')"
+            f"), {pg_strip_lit}, '')"
+        )
+        cust_norm_outer = (
+            "TRANSLATE(LOWER("
+            "COALESCE(c.name, '') || ' ' || "
+            "COALESCE(c.phone, '') || ' ' || "
+            "COALESCE(c.contact_name, '')"
+            f"), {pg_strip_lit}, '')"
         )
 
         if q_clean:
             if len(tokens) > 1:
-                token_clauses = " AND ".join(["(h.norm LIKE %s)" for _ in tokens])
-                where_clauses.append(f"((h.norm LIKE %s) OR ({token_clauses}))")
+                # Anchor on longest token via pg_trgm GIN indexes, then verify all tokens (or exact concatenated match)
+                anchor = max(tokens, key=len)
+                where_clauses.append(f"""(
+                    so.id IN (
+                        SELECT id FROM sales_orders WHERE {so_norm} LIKE %s
+                        UNION
+                        SELECT so2.id FROM sales_orders so2
+                        INNER JOIN customers c2 ON so2.customer_id = c2.id
+                        WHERE {cust_norm} LIKE %s
+                    )
+                )""")
+                params.extend([f"%{anchor}%", f"%{anchor}%"])
+
+                combined_outer = f"({so_norm_outer} || ' ' || {cust_norm_outer})"
+                token_checks = " AND ".join([f"({combined_outer} LIKE %s)" for _ in tokens])
+                where_clauses.append(f"(({combined_outer} LIKE %s) OR ({token_checks}))")
                 params.append(f"%{q_clean}%")
                 for tok in tokens:
                     params.append(f"%{tok}%")
             else:
-                where_clauses.append("(h.norm LIKE %s)")
-                params.append(f"%{q_clean}%")
-        norm_join = f"CROSS JOIN LATERAL (SELECT {haystack_expr} AS norm) h"
-        norm_params = [strip_chars]
-    else:
-        norm_join = ""
-        norm_params = []
+                where_clauses.append(f"""(
+                    so.id IN (
+                        SELECT id FROM sales_orders WHERE {so_norm} LIKE %s
+                        UNION
+                        SELECT so2.id FROM sales_orders so2
+                        INNER JOIN customers c2 ON so2.customer_id = c2.id
+                        WHERE {cust_norm} LIKE %s
+                    )
+                )""")
+                params.extend([f"%{q_clean}%", f"%{q_clean}%"])
 
     where_sql = " AND ".join(where_clauses)
 
@@ -5784,7 +5828,6 @@ def api_delivery_label_orders():
             FROM sales_orders so
             LEFT JOIN customers c ON so.customer_id = c.id
             LEFT JOIN branches b ON so.branch_id = b.id
-            {norm_join}
             WHERE {where_sql}
             ORDER BY so.order_date DESC, so.id DESC
             LIMIT %s OFFSET %s
@@ -5802,7 +5845,7 @@ def api_delivery_label_orders():
             WHERE sol.sales_order_id = m.id
         ) lc ON TRUE
         ORDER BY m.order_date DESC, m.id DESC
-    """, tuple(norm_params + params + [fetch_limit, offset]))
+    """, tuple(params + [fetch_limit, offset]))
 
     has_more = len(rows) > limit
     if has_more:
