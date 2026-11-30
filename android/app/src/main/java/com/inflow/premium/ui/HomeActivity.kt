@@ -130,7 +130,7 @@ class HomeActivity : AppCompatActivity() {
         binding.wfCustomer.setOnClickListener { startActivity(Intent(this, CustomersActivity::class.java)) }
         binding.wfExpenses.setOnClickListener { startActivity(Intent(this, MonthlyExpensesActivity::class.java)) }
         binding.wfReports.setOnClickListener { switchToTab(ReportActivity::class.java) }
-        binding.wfTransfer.setOnClickListener { startActivity(Intent(this, StockTransfersActivity::class.java)) }
+        binding.wfTransfer.setOnClickListener { startActivity(Intent(this, ChatControlActivity::class.java)) }
         binding.wfStockAdjust.setOnClickListener { startActivity(Intent(this, StockAdjustmentsActivity::class.java)) }
 
         binding.cardKpiMonthSales.setOnClickListener { switchToTab(SalesOrdersActivity::class.java) }

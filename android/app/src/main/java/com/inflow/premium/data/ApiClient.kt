@@ -1921,4 +1921,211 @@ class ApiClient(private val session: SessionManager) {
             "${session.baseUrl}$nextPath"
         }
     }
+
+    // -------------------------------------------------------------------------
+    // Unified Chat Control (Telegram Personal/Bot + Facebook Page Inbox)
+    // -------------------------------------------------------------------------
+
+    suspend fun getChatAccounts(): ChatAccountsResponse {
+        val json = requestJson("GET", "/api/mobile/chat/accounts")
+        val arr = json.optJSONArray("accounts") ?: JSONArray()
+        val list = mutableListOf<ChatAccountItem>()
+        for (i in 0 until arr.length()) {
+            val a = arr.getJSONObject(i)
+            list.add(
+                ChatAccountItem(
+                    id = a.optInt("id"),
+                    platform = a.optString("platform", "telegram"),
+                    accountType = a.optString("account_type", ""),
+                    externalAccountId = a.optString("external_account_id", ""),
+                    displayName = a.optString("display_name", "Account"),
+                    handle = a.optString("handle", ""),
+                    avatarUrl = a.optString("avatar_url", ""),
+                    lastSynced = a.optString("last_synced", "")
+                )
+            )
+        }
+        return ChatAccountsResponse(
+            fbWebhookUrl = json.optString("fb_webhook_url", ""),
+            fbVerifyToken = json.optString("fb_verify_token", ""),
+            accounts = list
+        )
+    }
+
+    suspend fun deleteChatAccount(accountId: Int): String {
+        val json = requestJson("POST", "/api/mobile/chat/accounts/$accountId/delete", body = JSONObject())
+        return json.optString("message", "Disconnected")
+    }
+
+    suspend fun getChatInbox(
+        platform: String = "all",
+        unreadOnly: Boolean = false,
+        query: String = "",
+        syncNow: Boolean = false
+    ): ChatInboxResult {
+        val params = mutableMapOf("platform" to platform)
+        if (unreadOnly) params["unread"] = "1"
+        if (query.isNotBlank()) params["q"] = query
+        if (syncNow) params["sync"] = "1"
+        val json = requestJson("GET", "/api/mobile/chat/inbox", params)
+        val arr = json.optJSONArray("conversations") ?: JSONArray()
+        val list = mutableListOf<ChatConversationItem>()
+        for (i in 0 until arr.length()) {
+            val c = arr.getJSONObject(i)
+            list.add(
+                ChatConversationItem(
+                    id = c.optInt("id"),
+                    accountId = c.optInt("account_id"),
+                    accountName = c.optString("account_name", ""),
+                    platform = c.optString("platform", "telegram"),
+                    externalChatId = c.optString("external_chat_id", ""),
+                    participantName = c.optString("participant_name", "Customer"),
+                    participantHandle = c.optString("participant_handle", ""),
+                    participantPhone = c.optString("participant_phone", ""),
+                    participantAvatar = c.optString("participant_avatar", ""),
+                    lastMessageText = c.optString("last_message_text", ""),
+                    lastMessageDir = c.optString("last_message_dir", "in"),
+                    lastMessageTime = c.optString("last_message_time", ""),
+                    unreadCount = c.optInt("unread_count", 0),
+                    isPinned = c.optBoolean("is_pinned", false)
+                )
+            )
+        }
+        return ChatInboxResult(
+            connectedAccountsCount = json.optInt("connected_accounts_count", 0),
+            totalUnread = json.optInt("total_unread", 0),
+            conversations = list
+        )
+    }
+
+    suspend fun toggleChatPin(conversationId: Int): Boolean {
+        val json = requestJson("POST", "/api/mobile/chat/conversations/$conversationId/pin", body = JSONObject())
+        return json.optBoolean("is_pinned", false)
+    }
+
+    suspend fun markChatUnread(conversationId: Int) {
+        requestJson("POST", "/api/mobile/chat/conversations/$conversationId/unread", body = JSONObject())
+    }
+
+    suspend fun reactChatMessage(messageId: Int, emoji: String) {
+        val body = JSONObject().put("emoji", emoji)
+        requestJson("POST", "/api/mobile/chat/messages/$messageId/react", body = body)
+    }
+
+    suspend fun getChatMessages(conversationId: Int, syncNow: Boolean = false): ChatThreadResult {
+        val params = if (syncNow) mapOf("sync" to "1") else emptyMap()
+        val json = requestJson("GET", "/api/mobile/chat/conversations/$conversationId/messages", params)
+        val c = json.getJSONObject("conversation")
+        val arr = json.optJSONArray("messages") ?: JSONArray()
+        val msgs = mutableListOf<ChatMessageItem>()
+        for (i in 0 until arr.length()) {
+            val m = arr.getJSONObject(i)
+            val rxObj = m.optJSONObject("reactions")
+            val rxMap = mutableMapOf<String, Int>()
+            if (rxObj != null) {
+                val keys = rxObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    rxMap[k] = rxObj.optInt(k, 1)
+                }
+            }
+            msgs.add(
+                ChatMessageItem(
+                    id = m.optInt("id"),
+                    direction = m.optString("direction", "in"),
+                    senderName = m.optString("sender_name", ""),
+                    text = m.optString("text", ""),
+                    mediaUrl = m.optString("media_url", ""),
+                    mediaType = m.optString("media_type", ""),
+                    time = m.optString("time", ""),
+                    replyToText = m.optString("reply_to_text", ""),
+                    reactions = rxMap
+                )
+            )
+        }
+        return ChatThreadResult(
+            id = c.optInt("id"),
+            platform = c.optString("platform", "telegram"),
+            accountName = c.optString("account_name", ""),
+            participantName = c.optString("participant_name", "Customer"),
+            participantHandle = c.optString("participant_handle", ""),
+            participantPhone = c.optString("participant_phone", ""),
+            participantAvatar = c.optString("participant_avatar", ""),
+            isPinned = c.optBoolean("is_pinned", false),
+            messages = msgs
+        )
+    }
+
+    suspend fun sendChatMessage(
+        conversationId: Int,
+        text: String,
+        replyToText: String = "",
+        mediaBase64: String = "",
+        mediaExt: String = "jpg"
+    ): ChatMessageItem {
+        val body = JSONObject().put("text", text)
+        if (replyToText.isNotBlank()) body.put("reply_to_text", replyToText)
+        if (mediaBase64.isNotBlank()) {
+            body.put("media_base64", mediaBase64)
+            body.put("media_ext", mediaExt)
+        }
+        val json = requestJson("POST", "/api/mobile/chat/conversations/$conversationId/send", body = body)
+        val m = json.optJSONObject("message") ?: JSONObject()
+        return ChatMessageItem(
+            id = m.optInt("id", 0),
+            direction = "out",
+            senderName = "You",
+            text = m.optString("text", text),
+            mediaUrl = m.optString("media_url", ""),
+            mediaType = m.optString("media_type", ""),
+            time = m.optString("time", "Now"),
+            replyToText = m.optString("reply_to_text", replyToText)
+        )
+    }
+
+    suspend fun connectTelegramBot(botToken: String): String {
+        val body = JSONObject().put("bot_token", botToken)
+        val json = requestJson("POST", "/api/mobile/chat/connect/telegram-bot", body = body)
+        return json.optString("message", "Connected Telegram Bot")
+    }
+
+    suspend fun sendTelegramPhoneCode(apiId: String, apiHash: String, phone: String): Triple<String, String, String> {
+        val body = JSONObject()
+            .put("api_id", apiId)
+            .put("api_hash", apiHash)
+            .put("phone", phone)
+        val json = requestJson("POST", "/api/mobile/chat/connect/telegram-phone/send-code", body = body)
+        return Triple(
+            json.optString("phone_code_hash", ""),
+            json.optString("temp_session", ""),
+            json.optString("message", "Code sent")
+        )
+    }
+
+    suspend fun verifyTelegramPhoneCode(
+        apiId: String,
+        apiHash: String,
+        phone: String,
+        code: String,
+        phoneCodeHash: String,
+        tempSession: String,
+        password2fa: String
+    ): String {
+        val body = JSONObject()
+            .put("api_id", apiId)
+            .put("api_hash", apiHash)
+            .put("phone", phone)
+            .put("code", code)
+            .put("phone_code_hash", phoneCodeHash)
+            .put("temp_session", tempSession)
+            .put("password", password2fa)
+        val json = requestJson("POST", "/api/mobile/chat/connect/telegram-phone/verify-code", body = body)
+        return json.optString("message", "Signed in to Telegram")
+    }
+
+    suspend fun connectFacebookPage(accessToken: String): String {
+        val body = JSONObject().put("access_token", accessToken)
+        val json = requestJson("POST", "/api/mobile/chat/connect/facebook-page", body = body)
+        return json.optString("message", "Connected Facebook Page Inbox")
+    }
 }

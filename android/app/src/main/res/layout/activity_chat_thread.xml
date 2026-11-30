@@ -1,0 +1,336 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rootChatThread"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F0F4F9"
+    android:orientation="vertical">
+
+    <!-- Google Chat Material 3 Top App Bar -->
+    <LinearLayout
+        android:id="@+id/topHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="6dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="10dp">
+
+        <ImageButton
+            android:id="@+id/btnThreadBack"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Back"
+            android:padding="9dp"
+            android:src="@drawable/ic_gchat_arrow_back" />
+
+        <!-- Avatar with tiny corner Platform Logo (Telegram / Facebook) -->
+        <FrameLayout
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="2dp">
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardThreadAvatar"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_gravity="top|start"
+                app:cardBackgroundColor="#D3E3FD"
+                app:cardCornerRadius="17dp"
+                app:cardElevation="0dp">
+
+                <TextView
+                    android:id="@+id/tvThreadInitials"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:text="CU"
+                    android:textColor="#041E49"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/ivThreadAvatar"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Avatar"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone" />
+            </com.google.android.material.card.MaterialCardView>
+
+            <ImageView
+                android:id="@+id/ivThreadPlatformBadge"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_gravity="bottom|end"
+                android:contentDescription="Platform"
+                android:src="@drawable/ic_badge_telegram" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="9dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvThreadName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Customer"
+                android:textColor="#1F2937"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvThreadChannelSub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Telegram • History is on"
+                android:textColor="#5F6368"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btnThreadCall"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Call"
+            android:padding="8dp"
+            android:src="@drawable/ic_gchat_call" />
+
+        <ImageButton
+            android:id="@+id/btnThreadNewSo"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="New SO / Actions"
+            android:padding="8dp"
+            android:src="@drawable/ic_gchat_video" />
+
+        <ImageButton
+            android:id="@+id/btnThreadMore"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="More Options"
+            android:padding="8dp"
+            android:src="@drawable/ic_gchat_more_horiz" />
+    </LinearLayout>
+
+    <!-- Rounded-Top White Google Chat Message Canvas + Composer -->
+    <LinearLayout
+        android:id="@+id/gchatCanvas"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_gchat_canvas"
+        android:clipToPadding="false"
+        android:orientation="vertical">
+
+        <ScrollView
+            android:id="@+id/scrollChatMessages"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:fillViewport="true"
+            android:paddingTop="10dp"
+            android:paddingBottom="8dp">
+
+            <LinearLayout
+                android:id="@+id/llChatMessages"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="bottom"
+                android:orientation="vertical"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="8dp" />
+        </ScrollView>
+
+        <!-- Quoted Reply Banner (visible when replying to a message) -->
+        <LinearLayout
+            android:id="@+id/llReplyPreview"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#F0F4F9"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="7dp"
+            android:visibility="gone">
+
+            <View
+                android:layout_width="3dp"
+                android:layout_height="28dp"
+                android:background="#0B57D0" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="9dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvReplyHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Replying"
+                    android:textColor="#0B57D0"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvReplySnippet"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#475569"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/btnCancelReply"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="✕"
+                android:textColor="#64748B"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Quick Emoji Reaction / Picker Strip (toggled by smiley icon) -->
+        <HorizontalScrollView
+            android:id="@+id/svEmojiStrip"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#F8FAFC"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="6dp"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/llEmojiStrip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <!-- Google Chat Exact Bottom Composer Bar -->
+        <LinearLayout
+            android:id="@+id/composerDock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/surface_card"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="10dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="10dp">
+
+            <!-- Left circular tonal '+' button -->
+            <ImageButton
+                android:id="@+id/btnGchatPlus"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="@drawable/bg_gchat_circle_tonal"
+                android:contentDescription="Add"
+                android:padding="9dp"
+                android:src="@drawable/ic_gchat_plus" />
+
+            <!-- Middle rounded pill input with inside-right emoji button -->
+            <LinearLayout
+                android:id="@+id/llInputPill"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_gchat_pill_input"
+                android:gravity="center_vertical"
+                android:minHeight="44dp"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingEnd="8dp">
+
+                <EditText
+                    android:id="@+id/etChatMessage"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@android:color/transparent"
+                    android:hint="History is on"
+                    android:inputType="textCapSentences|textMultiLine"
+                    android:maxLines="4"
+                    android:paddingVertical="10dp"
+                    android:textColor="#1F2937"
+                    android:textColorHint="#5F6368"
+                    android:textSize="14.5sp" />
+
+                <ImageButton
+                    android:id="@+id/btnGchatEmoji"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Emoji"
+                    android:padding="5dp"
+                    android:src="@drawable/ic_gchat_emoji" />
+            </LinearLayout>
+
+            <!-- Right idle icons: Gallery + Mic (visible when text is empty) -->
+            <LinearLayout
+                android:id="@+id/llIdleActions"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageButton
+                    android:id="@+id/btnGchatGallery"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Send Photo"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_gchat_gallery" />
+
+                <ImageButton
+                    android:id="@+id/btnGchatMic"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Quick Replies"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_gchat_mic" />
+            </LinearLayout>
+
+            <!-- Right active Send button (visible when typing) -->
+            <ImageButton
+                android:id="@+id/btnSendChat"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/bg_pill_teal_solid"
+                android:backgroundTint="#0B57D0"
+                android:contentDescription="Send"
+                android:padding="10dp"
+                android:src="@drawable/ic_gchat_send"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+
+</LinearLayout>
