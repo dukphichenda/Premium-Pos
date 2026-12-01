@@ -10885,11 +10885,6 @@ function executeSoSearch(query, customerId) {
         try {
             sessionStorage.setItem('inflow_so_search_query', val);
             sessionStorage.setItem('inflow_so_search_branch', window.CURRENT_BRANCH_SCOPE || '0');
-            // Save pre-search status filter so clearing search restores it!
-            if (!sessionStorage.getItem('inflow_so_status_filter_before_search')) {
-                const curSt = sessionStorage.getItem('inflow_so_status_filter') || '{{ status_filter or "Open" }}';
-                sessionStorage.setItem('inflow_so_status_filter_before_search', curSt);
-            }
         } catch(err) {}
     } else {
         url.searchParams.set('search', '');
@@ -10903,17 +10898,19 @@ function executeSoSearch(query, customerId) {
         url.searchParams.delete('customer_id');
     }
 
-    // Strictly preserve current status filter and branch context
-    let curStatus = '';
-    try {
-        curStatus = sessionStorage.getItem('inflow_so_status_filter');
-    } catch(e) {}
+    // Strictly preserve the currently selected status filter (never auto-change status on customer selection)
+    const pillLabelEl = document.getElementById('soStatusPillLabel');
+    let curStatus = (pillLabelEl && pillLabelEl.textContent ? pillLabelEl.textContent.trim() : '');
     if (!curStatus) {
         curStatus = url.searchParams.get('status_filter') || url.searchParams.get('status') || '{{ status_filter or "Open" }}';
+    }
+    if (!curStatus) {
+        try { curStatus = sessionStorage.getItem('inflow_so_status_filter') || 'Open'; } catch(e) { curStatus = 'Open'; }
     }
     if (curStatus) {
         url.searchParams.set('status_filter', curStatus);
         url.searchParams.set('status', curStatus);
+        try { sessionStorage.setItem('inflow_so_status_filter', curStatus); } catch(e) {}
     }
     if (!url.searchParams.has('branch')) {
         {% if branch_scope %}
@@ -11002,14 +10999,9 @@ function clearSoLiveSearch() {
     url.searchParams.delete('customer_id');
     url.searchParams.delete('customer_search');
 
-    let curStatus = '';
-    try {
-        curStatus = sessionStorage.getItem('inflow_so_status_filter_before_search');
-        sessionStorage.removeItem('inflow_so_status_filter_before_search');
-        if (curStatus) {
-            sessionStorage.setItem('inflow_so_status_filter', curStatus);
-        }
-    } catch(e) {}
+    const pillLabelEl = document.getElementById('soStatusPillLabel');
+    let curStatus = (pillLabelEl && pillLabelEl.textContent ? pillLabelEl.textContent.trim() : '');
+    try { sessionStorage.removeItem('inflow_so_status_filter_before_search'); } catch(e) {}
     if (!curStatus) {
         try {
             curStatus = sessionStorage.getItem('inflow_so_status_filter');
