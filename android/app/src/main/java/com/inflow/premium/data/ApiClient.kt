@@ -3,6 +3,7 @@ package com.inflow.premium.data
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.ConnectionPool
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -16,11 +17,24 @@ class ApiException(message: String, val statusCode: Int = 0) : Exception(message
 
 class ApiClient(private val session: SessionManager) {
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(30, TimeUnit.SECONDS)
-        .build()
+    private val client: OkHttpClient
+        get() = sharedClient
+
+    companion object {
+        private val sharedClient: OkHttpClient = OkHttpClient.Builder()
+            .connectionPool(ConnectionPool(4, 90, TimeUnit.SECONDS))
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .build()
+
+        fun evictIdleConnections() {
+            try {
+                sharedClient.connectionPool.evictAll()
+            } catch (_: Throwable) {
+            }
+        }
+    }
 
     private suspend fun requestJson(method: String, path: String, query: Map<String, String> = emptyMap(), body: JSONObject? = null): JSONObject =
         withContext(Dispatchers.IO) {

@@ -38,11 +38,14 @@ class HomeActivity : AppCompatActivity() {
     private lateinit var session: SessionManager
     private lateinit var api: ApiClient
     private val uiScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private var lastDashboardLoadMs: Long = 0L
+    private var lastDashboardBranch: String? = null
+    private var isDashboardLoading: Boolean = false
 
     private val detailLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == Activity.RESULT_OK) {
-                loadDashboard()
+                loadDashboard(force = true)
             }
         }
 
@@ -76,7 +79,7 @@ class HomeActivity : AppCompatActivity() {
         )
 
         binding.swipeRefresh.setColorSchemeResources(R.color.primary, R.color.primary_dark)
-        binding.swipeRefresh.setOnRefreshListener { loadDashboard() }
+        binding.swipeRefresh.setOnRefreshListener { loadDashboard(force = true) }
 
         setupActions()
         ImageLoader.load(
@@ -86,14 +89,14 @@ class HomeActivity : AppCompatActivity() {
             binding.ivHomeBranchLogo,
             binding.tvHomeBranchCode
         )
-        loadDashboard()
+        loadDashboard(force = true)
         InAppUpdater.checkIfNeededOnce(this, session, api, uiScope)
     }
 
     override fun onResume() {
         super.onResume()
         if (::session.isInitialized) {
-            loadDashboard()
+            loadDashboard(force = false)
             InAppUpdater.resumePendingInstall(this)
         }
     }
@@ -189,11 +192,22 @@ class HomeActivity : AppCompatActivity() {
         dlg.show()
     }
 
-    private fun loadDashboard() {
+    private fun loadDashboard(force: Boolean = false) {
+        val branch = session.selectedBranch
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!force && lastDashboardBranch == branch && (now - lastDashboardLoadMs) < 60_000L) {
+            return
+        }
+        if (isDashboardLoading && lastDashboardBranch == branch && !force) {
+            return
+        }
+        isDashboardLoading = true
         binding.swipeRefresh.isRefreshing = true
         uiScope.launch {
             try {
-                val dash = api.getDashboard(session.selectedBranch)
+                val dash = api.getDashboard(branch)
+                lastDashboardLoadMs = android.os.SystemClock.elapsedRealtime()
+                lastDashboardBranch = branch
                 val moneyFmt = DecimalFormat("#,##0.00")
 
                 val badgeRaw = dash.storeBadge.trim().uppercase(Locale.US)
@@ -238,6 +252,7 @@ class HomeActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 Toast.makeText(this@HomeActivity, e.message ?: "Network error", Toast.LENGTH_SHORT).show()
             } finally {
+                isDashboardLoading = false
                 binding.swipeRefresh.isRefreshing = false
             }
         }

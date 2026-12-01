@@ -348,6 +348,7 @@ class SalesOrderDetailActivity : AppCompatActivity() {
         val schemeLabel = session.getPricingSchemes().firstOrNull { it.id == pricingSchemeId }?.name ?: "Retail"
         binding.btnSchemeSelect.text = schemeLabel
 
+        if (deliveryMan.equals("null", ignoreCase = true)) deliveryMan = ""
         binding.btnDeliveryMan.text = if (deliveryMan.isBlank()) "Delivery: Unassigned" else "Delivery: $deliveryMan"
 
         val phone = binding.etPhone.text?.toString()?.trim().orEmpty()

@@ -143,7 +143,7 @@ class StockTransfersActivity : AppCompatActivity() {
             } else {
                 tv.setBackgroundResource(R.drawable.bg_floating_top_capsule)
                 tv.backgroundTintList = null
-                tv.setTextColor(Color.parseColor("#334155"))
+                tv.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.text_body))
             }
         }
     }
@@ -258,21 +258,22 @@ class StockTransfersAdapter(
         b.tvTrfItemCount.text = "${trf.itemCount} ITEMS"
         b.tvTrfUnitsCount.text = "${numFmt.format(trf.totalUnits)} pcs"
 
+        val ctx = b.root.context
         if (isCompleted) {
             b.vTrfAccentBar.setBackgroundColor(Color.parseColor("#10B981"))
             b.tvTrfStatusBadge.text = "✓ DONE"
-            b.tvTrfStatusBadge.setTextColor(Color.parseColor("#047857"))
-            b.tvTrfStatusBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#DCFCE7"))
+            b.tvTrfStatusBadge.setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.paid_green))
+            b.tvTrfStatusBadge.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(ctx, R.color.paid_green_bg))
             b.btnTrfDeleteDraft.visibility = View.GONE
             b.btnTrfPrimaryAction.text = "View 👁"
             b.btnTrfPrimaryAction.setBackgroundResource(R.drawable.bg_floating_top_capsule)
             b.btnTrfPrimaryAction.backgroundTintList = null
-            b.btnTrfPrimaryAction.setTextColor(Color.parseColor("#0F172A"))
+            b.btnTrfPrimaryAction.setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.text_primary))
         } else {
             b.vTrfAccentBar.setBackgroundColor(Color.parseColor("#F59E0B"))
             b.tvTrfStatusBadge.text = "✏️ DRAFT"
-            b.tvTrfStatusBadge.setTextColor(Color.parseColor("#B45309"))
-            b.tvTrfStatusBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#FEF3C7"))
+            b.tvTrfStatusBadge.setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.open_orange))
+            b.tvTrfStatusBadge.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(ctx, R.color.card_amber_bg))
             b.btnTrfDeleteDraft.visibility = View.VISIBLE
             b.btnTrfDeleteDraft.setOnClickListener { onDeleteDraft(trf) }
             b.btnTrfPrimaryAction.text = "Edit / Complete →"

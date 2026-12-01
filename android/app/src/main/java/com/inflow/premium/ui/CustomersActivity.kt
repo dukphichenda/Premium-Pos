@@ -222,11 +222,13 @@ class CustomersActivity : AppCompatActivity() {
             b.tvCustName.text = c.name
             b.tvCustBalancePill.text = "$${moneyFmt.format(c.openBalance)}"
             if (c.openBalance > 0.001) {
-                b.tvCustBalancePill.setTextColor(Color.parseColor("#DC2626"))
-                b.tvCustBalancePill.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#FEE2E2"))
+                val ctx = b.root.context
+                b.tvCustBalancePill.setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.cancel_red))
+                b.tvCustBalancePill.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(ctx, R.color.cancel_red_bg))
             } else {
-                b.tvCustBalancePill.setTextColor(Color.parseColor("#334155"))
-                b.tvCustBalancePill.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#F1F5F9"))
+                val ctx = b.root.context
+                b.tvCustBalancePill.setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.text_body))
+                b.tvCustBalancePill.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(ctx, R.color.surface_subtle))
             }
             b.tvCustActiveBadge.text = if (c.isActive) "Active" else "Inactive"
             b.tvCustPhone.text = c.phone.ifBlank { c.contactName.ifBlank { "—" } }

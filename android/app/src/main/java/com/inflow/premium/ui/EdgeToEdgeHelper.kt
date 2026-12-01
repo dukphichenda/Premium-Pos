@@ -12,6 +12,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
 import android.os.Build
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -59,7 +60,45 @@ object EdgeToEdgeHelper {
         val density = activity.resources.displayMetrics.density
         fun dp(v: Int): Int = (v * density).toInt()
         val initialScrollPadTop = scrollableView?.paddingTop ?: 0
+        val initialScrollBottomMargin = (scrollableView?.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
         var lastTopInset = 0
+        var lastImeBottom = 0
+
+        fun scrollFocusedIntoView(sv: View) {
+            val focused = activity.currentFocus ?: return
+            if (!focused.isAttachedToWindow) return
+            val svLoc = IntArray(2)
+            val fLoc = IntArray(2)
+            sv.getLocationOnScreen(svLoc)
+            focused.getLocationOnScreen(fLoc)
+            val visibleBottom = svLoc[1] + sv.height - dp(18)
+            val visibleTop = svLoc[1] + sv.paddingTop + dp(12)
+            val focusedBottom = fLoc[1] + focused.height
+            val focusedTop = fLoc[1]
+            val deltaY = when {
+                focusedBottom > visibleBottom -> focusedBottom - visibleBottom + dp(16)
+                focusedTop < visibleTop -> focusedTop - visibleTop - dp(12)
+                else -> 0
+            }
+            if (deltaY != 0) {
+                when (sv) {
+                    is androidx.core.widget.NestedScrollView -> sv.smoothScrollBy(0, deltaY)
+                    is android.widget.ScrollView -> sv.smoothScrollBy(0, deltaY)
+                    else -> {
+                        val rect = Rect(0, 0, focused.width, focused.height + dp(28))
+                        focused.requestRectangleOnScreen(rect, false)
+                    }
+                }
+            }
+        }
+
+        if (scrollableView != null) {
+            rootView.viewTreeObserver.addOnGlobalFocusChangeListener { _, newFocus ->
+                if (newFocus != null && lastImeBottom > 0) {
+                    scrollableView.postDelayed({ scrollFocusedIntoView(scrollableView) }, 80)
+                }
+            }
+        }
 
         fun syncFloatingTopMetrics(topInset: Int) {
             val headerBottom = topContentView?.height?.takeIf { it > 0 } ?: 0
@@ -100,6 +139,7 @@ object EdgeToEdgeHelper {
             val imeBottom = imeInsets.bottom
             val isImeVisible = imeBottom > 0
             lastTopInset = topInset
+            lastImeBottom = imeBottom
 
             topContentView?.setPadding(
                 topContentView.paddingLeft,
@@ -128,20 +168,22 @@ object EdgeToEdgeHelper {
                 }
             }
 
-            val targetScrollBottom = max(bottomInset + dp(extraBottomScrollDp), imeBottom + dp(28))
-            scrollableView?.setPadding(
-                scrollableView.paddingLeft,
-                if (topContentView == null) topInset + dp(extraTopDp) else scrollableView.paddingTop,
-                scrollableView.paddingRight,
-                targetScrollBottom
-            )
-            if (isImeVisible) {
-                scrollableView?.post {
-                    val focused = activity.currentFocus
-                    if (focused != null) {
-                        val rect = Rect(0, 0, focused.width, focused.height + dp(28))
-                        focused.requestRectangleOnScreen(rect, false)
-                    }
+            scrollableView?.let { sv ->
+                val lp = sv.layoutParams as? ViewGroup.MarginLayoutParams
+                val targetMarginBottom = if (isImeVisible) imeBottom else initialScrollBottomMargin
+                if (lp != null && lp.bottomMargin != targetMarginBottom) {
+                    lp.bottomMargin = targetMarginBottom
+                    sv.layoutParams = lp
+                }
+                val targetScrollPadBottom = if (isImeVisible) dp(24) else bottomInset + dp(extraBottomScrollDp)
+                sv.setPadding(
+                    sv.paddingLeft,
+                    if (topContentView == null) topInset + dp(extraTopDp) else sv.paddingTop,
+                    sv.paddingRight,
+                    targetScrollPadBottom
+                )
+                if (isImeVisible) {
+                    sv.postDelayed({ scrollFocusedIntoView(sv) }, 90)
                 }
             }
 
@@ -175,19 +217,37 @@ object EdgeToEdgeHelper {
         }
     }
 
+    private fun currentScrollOffset(v: View): Int {
+        return if (v is androidx.recyclerview.widget.RecyclerView) {
+            v.computeVerticalScrollOffset()
+        } else {
+            v.scrollY
+        }
+    }
+
     /**
      * Real-time frosted glass blur behind the floating bottom navigation capsule:
-     * captures live scrolled content behind [navCapsule], runs a heavy 3-pass box blur,
-     * overlays a less-transparent frosted glaze, and clips to a crisp capsule pill shape.
+     * captures live scrolled content behind [navCapsule], runs a throttled box blur,
+     * overlays a frosted glaze, and clips to a crisp capsule pill shape.
      */
     private fun installBottomNavBlur(navCapsule: View, blurBackdrop: View, scrollableView: View) {
-        val scale = 0.22f
+        val scale = 0.20f
         var needsBlur = true
         var lastScrollY = Int.MIN_VALUE
+        var lastBlurMs = 0L
         var smallBmp: Bitmap? = null
         var outBmp: Bitmap? = null
+        var outDrawable: BitmapDrawable? = null
+        var cachedTintSh = -1
+        var cachedTintDark: Boolean? = null
         var smallPixels: IntArray? = null
         var tempPixels: IntArray? = null
+        val settleRunnable = Runnable {
+            if (blurBackdrop.isAttachedToWindow && blurBackdrop.isShown) {
+                needsBlur = true
+                blurBackdrop.postInvalidateOnAnimation()
+            }
+        }
 
         val shapeMaskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK
@@ -262,37 +322,50 @@ object EdgeToEdgeHelper {
             outCanvas.drawBitmap(sb, 0f, 0f, filterPaint)
 
             // 3) Overlay Telegram-style frosted glass glaze strictly inside the pill (SRC_ATOP)
-            tintPaint.shader = if (isDark) {
-                LinearGradient(
-                    0f, 0f, 0f, sh.toFloat(),
-                    intArrayOf(
-                        Color.argb(232, 28, 36, 47),
-                        Color.argb(226, 22, 30, 40)
-                    ),
-                    null,
-                    Shader.TileMode.CLAMP
-                )
-            } else {
-                LinearGradient(
-                    0f, 0f, 0f, sh.toFloat(),
-                    intArrayOf(
-                        Color.argb(232, 255, 255, 255),
-                        Color.argb(222, 248, 250, 252)
-                    ),
-                    null,
-                    Shader.TileMode.CLAMP
-                )
+            if (cachedTintSh != sh || cachedTintDark != isDark) {
+                cachedTintSh = sh
+                cachedTintDark = isDark
+                tintPaint.shader = if (isDark) {
+                    LinearGradient(
+                        0f, 0f, 0f, sh.toFloat(),
+                        intArrayOf(
+                            Color.argb(232, 28, 36, 47),
+                            Color.argb(226, 22, 30, 40)
+                        ),
+                        null,
+                        Shader.TileMode.CLAMP
+                    )
+                } else {
+                    LinearGradient(
+                        0f, 0f, 0f, sh.toFloat(),
+                        intArrayOf(
+                            Color.argb(232, 255, 255, 255),
+                            Color.argb(222, 248, 250, 252)
+                        ),
+                        null,
+                        Shader.TileMode.CLAMP
+                    )
+                }
             }
             outCanvas.drawRect(0f, 0f, sw.toFloat(), sh.toFloat(), tintPaint)
 
-            blurBackdrop.background = BitmapDrawable(blurBackdrop.resources, ob)
+            val existing = outDrawable
+            if (existing == null || existing.bitmap !== ob) {
+                val created = BitmapDrawable(blurBackdrop.resources, ob)
+                outDrawable = created
+                blurBackdrop.background = created
+            } else {
+                blurBackdrop.invalidate()
+            }
         }
 
         scrollableView.viewTreeObserver.addOnScrollChangedListener {
-            val curY = scrollableView.scrollY
-            if (curY != lastScrollY || scrollableView is androidx.recyclerview.widget.RecyclerView) {
+            val curY = currentScrollOffset(scrollableView)
+            if (curY != lastScrollY) {
                 lastScrollY = curY
                 needsBlur = true
+                blurBackdrop.removeCallbacks(settleRunnable)
+                blurBackdrop.postDelayed(settleRunnable, 110L)
                 blurBackdrop.postInvalidateOnAnimation()
             }
         }
@@ -301,11 +374,15 @@ object EdgeToEdgeHelper {
         blurBackdrop.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> needsBlur = true }
 
         blurBackdrop.viewTreeObserver.addOnPreDrawListener {
-            if (needsBlur && blurBackdrop.isAttachedToWindow) {
-                needsBlur = false
-                try {
-                    updateNavBlurDrawable()
-                } catch (_: Throwable) {
+            if (needsBlur && blurBackdrop.isAttachedToWindow && blurBackdrop.isShown) {
+                val now = SystemClock.uptimeMillis()
+                if (now - lastBlurMs >= 90L) {
+                    needsBlur = false
+                    lastBlurMs = now
+                    try {
+                        updateNavBlurDrawable()
+                    } catch (_: Throwable) {
+                    }
                 }
             }
             true
@@ -319,13 +396,24 @@ object EdgeToEdgeHelper {
      * smooth dual box-blur + bright frosted glaze + feathered alpha mask.
      */
     private fun installTopStatusBlur(topScrimView: View, scrollableView: View) {
-        val scale = 0.24f
+        val scale = 0.20f
         var needsBlur = true
         var lastScrollY = Int.MIN_VALUE
+        var lastBlurMs = 0L
         var smallBmp: Bitmap? = null
         var outBmp: Bitmap? = null
+        var outDrawable: BitmapDrawable? = null
+        var cachedTintSh = -1
+        var cachedTintDark: Boolean? = null
+        var cachedMaskSh = -1
         var smallPixels: IntArray? = null
         var tempPixels: IntArray? = null
+        val settleRunnable = Runnable {
+            if (topScrimView.isAttachedToWindow && topScrimView.isShown) {
+                needsBlur = true
+                topScrimView.postInvalidateOnAnimation()
+            }
+        }
 
         val filterPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val tintPaint = Paint()
@@ -389,46 +477,62 @@ object EdgeToEdgeHelper {
             outCanvas.drawBitmap(sb, 0f, 0f, filterPaint)
 
             // Frosted glaze adapting cleanly to Light or Dark mode
-            val r = if (isDark) 11 else 248
-            val g = if (isDark) 18 else 250
-            val b = if (isDark) 32 else 252
-            tintPaint.shader = LinearGradient(
-                0f, 0f, 0f, sh.toFloat(),
-                intArrayOf(
-                    Color.argb(216, r, g, b),
-                    Color.argb(165, r, g, b),
-                    Color.argb(72, r, g, b),
-                    Color.argb(0, r, g, b)
-                ),
-                floatArrayOf(0f, 0.42f, 0.76f, 1f),
-                Shader.TileMode.CLAMP
-            )
+            if (cachedTintSh != sh || cachedTintDark != isDark) {
+                cachedTintSh = sh
+                cachedTintDark = isDark
+                val r = if (isDark) 11 else 248
+                val g = if (isDark) 18 else 250
+                val b = if (isDark) 32 else 252
+                tintPaint.shader = LinearGradient(
+                    0f, 0f, 0f, sh.toFloat(),
+                    intArrayOf(
+                        Color.argb(216, r, g, b),
+                        Color.argb(165, r, g, b),
+                        Color.argb(72, r, g, b),
+                        Color.argb(0, r, g, b)
+                    ),
+                    floatArrayOf(0f, 0.42f, 0.76f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
             outCanvas.drawRect(0f, 0f, sw.toFloat(), sh.toFloat(), tintPaint)
 
             // Smooth 6-stop feathered alpha mask dissolving cleanly with zero hard edge or shadow band
-            maskPaint.shader = LinearGradient(
-                0f, 0f, 0f, sh.toFloat(),
-                intArrayOf(
-                    Color.argb(252, 0, 0, 0),
-                    Color.argb(215, 0, 0, 0),
-                    Color.argb(138, 0, 0, 0),
-                    Color.argb(62, 0, 0, 0),
-                    Color.argb(16, 0, 0, 0),
-                    Color.argb(0, 0, 0, 0)
-                ),
-                floatArrayOf(0f, 0.28f, 0.52f, 0.74f, 0.90f, 1f),
-                Shader.TileMode.CLAMP
-            )
+            if (cachedMaskSh != sh) {
+                cachedMaskSh = sh
+                maskPaint.shader = LinearGradient(
+                    0f, 0f, 0f, sh.toFloat(),
+                    intArrayOf(
+                        Color.argb(252, 0, 0, 0),
+                        Color.argb(215, 0, 0, 0),
+                        Color.argb(138, 0, 0, 0),
+                        Color.argb(62, 0, 0, 0),
+                        Color.argb(16, 0, 0, 0),
+                        Color.argb(0, 0, 0, 0)
+                    ),
+                    floatArrayOf(0f, 0.28f, 0.52f, 0.74f, 0.90f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
             outCanvas.drawRect(0f, 0f, sw.toFloat(), sh.toFloat(), maskPaint)
 
-            topScrimView.background = BitmapDrawable(topScrimView.resources, ob)
+            val existing = outDrawable
+            if (existing == null || existing.bitmap !== ob) {
+                val created = BitmapDrawable(topScrimView.resources, ob)
+                outDrawable = created
+                topScrimView.background = created
+            } else {
+                topScrimView.invalidate()
+            }
         }
 
         scrollableView.viewTreeObserver.addOnScrollChangedListener {
-            val curY = scrollableView.scrollY
-            if (curY != lastScrollY || scrollableView is androidx.recyclerview.widget.RecyclerView) {
+            val curY = currentScrollOffset(scrollableView)
+            if (curY != lastScrollY) {
                 lastScrollY = curY
                 needsBlur = true
+                topScrimView.removeCallbacks(settleRunnable)
+                topScrimView.postDelayed(settleRunnable, 110L)
                 topScrimView.postInvalidateOnAnimation()
             }
         }
@@ -440,11 +544,15 @@ object EdgeToEdgeHelper {
         }
 
         val preDrawListener = ViewTreeObserver.OnPreDrawListener {
-            if (needsBlur && topScrimView.isAttachedToWindow) {
-                needsBlur = false
-                try {
-                    updateBlurDrawable()
-                } catch (_: Throwable) {
+            if (needsBlur && topScrimView.isAttachedToWindow && topScrimView.isShown) {
+                val now = SystemClock.uptimeMillis()
+                if (now - lastBlurMs >= 90L) {
+                    needsBlur = false
+                    lastBlurMs = now
+                    try {
+                        updateBlurDrawable()
+                    } catch (_: Throwable) {
+                    }
                 }
             }
             true

@@ -156,8 +156,9 @@ class InvoicePrintActivity : AppCompatActivity() {
         binding.webInvoice.evaluateJavascript(
             """
             (function() {
+                if (typeof exportInvoiceToJpg === 'function') { exportInvoiceToJpg(); return 'fn'; }
                 if (typeof exportInvoiceAsJpg === 'function') { exportInvoiceAsJpg(); return 'fn'; }
-                var btn = document.querySelector('[onclick*="exportInvoiceAsJpg"], #btnExportJpg, .btn-export-jpg');
+                var btn = document.querySelector('#exportInvoiceJpgBtn, [onclick*="exportInvoiceToJpg"], #btnExportJpg, .btn-export-jpg');
                 if (btn) { btn.click(); return 'btn'; }
                 return 'none';
             })();
@@ -182,6 +183,30 @@ class InvoicePrintActivity : AppCompatActivity() {
         val jobName = "inFlow_$orderNumber"
         val adapter = binding.webInvoice.createPrintDocumentAdapter(jobName)
         printManager.print(jobName, adapter, PrintAttributes.Builder().build())
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::binding.isInitialized) {
+            binding.webInvoice.onResume()
+        }
+    }
+
+    override fun onPause() {
+        if (::binding.isInitialized) {
+            binding.webInvoice.onPause()
+        }
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (::binding.isInitialized) {
+            binding.webInvoice.stopLoading()
+            binding.webInvoice.loadUrl("about:blank")
+            binding.webInvoice.removeAllViews()
+            binding.webInvoice.destroy()
+        }
+        super.onDestroy()
     }
 
     companion object {

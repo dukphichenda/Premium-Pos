@@ -226,8 +226,9 @@ class PurchaseOrdersActivity : AppCompatActivity() {
                 b.tvPoStatusBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#6D4C2B"))
             } else {
                 b.tvPoStatusBadge.text = "UNFULFILLED"
-                b.tvPoStatusBadge.setTextColor(Color.parseColor("#6D4C2B"))
-                b.tvPoStatusBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#FEF3C7"))
+                val ctx = b.root.context
+                b.tvPoStatusBadge.setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.open_orange))
+                b.tvPoStatusBadge.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(ctx, R.color.card_amber_bg))
             }
 
             b.root.setOnClickListener { onClick(po) }

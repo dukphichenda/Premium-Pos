@@ -21,6 +21,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.inflow.premium.R
@@ -756,9 +758,72 @@ private class ModernSheetDialogBuilder(private val ctx: Context) :
 
         val dialog = super.create()
         createdDialog = dialog
+        val savedScrollHeights = HashMap<View, Int>()
+
+        fun findScrollableChildren(v: View, out: MutableList<View>) {
+            if (v is android.widget.ScrollView || v is NestedScrollView || v is androidx.recyclerview.widget.RecyclerView) {
+                out.add(v)
+                return
+            }
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    findScrollableChildren(v.getChildAt(i), out)
+                }
+            }
+        }
+
+        fun applyDialogImeInsets(win: android.view.Window) {
+            ViewCompat.setOnApplyWindowInsetsListener(win.decorView) { decor, insets ->
+                val imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+                val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+                val sysTop = insets.getInsets(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()).top
+                val screenH = ctx.resources.displayMetrics.heightPixels
+
+                val extraPush = if (imeBottom > 0) {
+                    val decorLoc = IntArray(2)
+                    decor.getLocationOnScreen(decorLoc)
+                    val decorBottom = decorLoc[1] + decor.height
+                    val keyboardTop = screenH - imeBottom
+                    if (decorBottom > keyboardTop + 8) (decorBottom - keyboardTop) else 0
+                } else {
+                    0
+                }
+                if (decor.paddingBottom != extraPush) {
+                    decor.setPadding(decor.paddingLeft, decor.paddingTop, decor.paddingRight, extraPush)
+                }
+
+                val scrollables = mutableListOf<View>()
+                findScrollableChildren(root, scrollables)
+                val usableH = (screenH - sysTop - maxOf(imeBottom, navBottom) - 24.dp()).coerceAtLeast(220.dp())
+                for (sv in scrollables) {
+                    val lp = sv.layoutParams ?: continue
+                    if (!savedScrollHeights.containsKey(sv)) {
+                        savedScrollHeights[sv] = lp.height
+                    }
+                    val origH = savedScrollHeights[sv] ?: lp.height
+                    if (imeBottom > 0) {
+                        val maxSvH = (usableH - 220.dp()).coerceAtLeast(110.dp())
+                        val targetH = if (origH > 0) minOf(origH, maxSvH) else maxSvH
+                        if (lp.height != targetH) {
+                            lp.height = targetH
+                            sv.layoutParams = lp
+                        }
+                    } else {
+                        if (lp.height != origH) {
+                            lp.height = origH
+                            sv.layoutParams = lp
+                        }
+                    }
+                }
+                insets
+            }
+            ViewCompat.requestApplyInsets(win.decorView)
+        }
+
         root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
                 applyBottomSheetWindow(dialog, surfaceBg)
+                dialog.window?.let { applyDialogImeInsets(it) }
                 LiquidGlassDialog.acquireBackgroundBlur(ctx)
             }
             override fun onViewDetachedFromWindow(v: View) {
@@ -781,6 +846,12 @@ private class ModernSheetDialogBuilder(private val ctx: Context) :
             if (surfaceBg != null) win.setBackgroundDrawable(surfaceBg)
             win.setGravity(Gravity.BOTTOM)
             win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            win.clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
+            @Suppress("DEPRECATION")
+            win.setSoftInputMode(
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                    WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
+            )
             win.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             win.setDimAmount(0.28f)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

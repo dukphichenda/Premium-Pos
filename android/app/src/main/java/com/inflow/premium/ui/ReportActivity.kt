@@ -249,6 +249,8 @@ class ReportActivity : AppCompatActivity() {
     private fun isBranchLogin(): Boolean =
         !session.isMainAdmin() || session.getUserBranchId() != null
 
+    private var lastRenderedModulesKey: String? = null
+
     override fun onResume() {
         super.onResume()
         if (::session.isInitialized) {
@@ -258,6 +260,11 @@ class ReportActivity : AppCompatActivity() {
 
     private fun renderModules() {
         val branchRestricted = isBranchLogin()
+        val renderKey = "$branchRestricted|$currentQuery"
+        if (renderKey == lastRenderedModulesKey && binding.llReportCards.childCount > 0) {
+            return
+        }
+        lastRenderedModulesKey = renderKey
         val filtered = modules.filter { m ->
             if (m.hqOnly && branchRestricted) return@filter false
             currentQuery.isBlank() ||

@@ -1,5 +1,6 @@
 package com.inflow.premium.ui
 
+import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
@@ -10,16 +11,19 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.TransitionDrawable
+import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.OvershootInterpolator
 import android.view.animation.PathInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.view.doOnPreDraw
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import com.inflow.premium.R
 
 object BottomNavHelper {
@@ -48,6 +52,10 @@ object BottomNavHelper {
     }
 
     fun setup(activity: Activity, navRoot: View, activeTab: NavTab) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && pendingAnimateTab == activeTab) {
+            activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
+        }
+
         val activeColor = ContextCompat.getColor(activity, R.color.nav_active_tint)
         val inactiveColor = ContextCompat.getColor(activity, R.color.nav_inactive_tint)
 
@@ -55,12 +63,15 @@ object BottomNavHelper {
         val tabsRow = navRoot.findViewById<View>(R.id.navTabsRow)
         val glassPill = navRoot.findViewById<View>(R.id.navGlassPill)
         var isAnimatingPill = false
-        val smoothEase = PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f)
+        var activePillAnimator: AnimatorSet? = null
+        var pendingGlideRunnable: Runnable? = null
+        var queuedFromIdx: Int? = null
+        val smoothEase = PathInterpolator(0.20f, 0.95f, 0.25f, 1.0f)
 
-        fun positionGlassPill(index: Int, animateFrom: Int? = null) {
-            if (glassPill == null || tabsRow == null) return
+        fun ensurePillWidth(): Float {
+            if (glassPill == null || tabsRow == null) return 0f
             val rowW = tabsRow.width
-            if (rowW <= 0) return
+            if (rowW <= 0) return 0f
             val tabW = rowW / 5f
             val targetW = tabW.toInt().coerceAtLeast(1)
             val lp = glassPill.layoutParams
@@ -68,38 +79,69 @@ object BottomNavHelper {
                 lp.width = targetW
                 glassPill.layoutParams = lp
             }
-            val targetX = index * tabW
-            if (animateFrom != null && animateFrom != index) {
-                isAnimatingPill = true
-                glassPill.animate().cancel()
-                glassPill.translationX = animateFrom * tabW
-                glassPill.scaleX = 1f
-                glassPill.scaleY = 1f
-                glassPill.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-                val glide = AnimatorSet().apply {
-                    duration = 280L
-                    interpolator = smoothEase
-                    playTogether(
-                        ObjectAnimator.ofFloat(glassPill, View.TRANSLATION_X, animateFrom * tabW, targetX),
-                        ObjectAnimator.ofFloat(glassPill, View.SCALE_X, 1f, 1.05f, 1f)
-                    )
-                    addListener(object : AnimatorListenerAdapter() {
-                        override fun onAnimationEnd(animation: android.animation.Animator) {
-                            isAnimatingPill = false
-                            glassPill.setLayerType(View.LAYER_TYPE_NONE, null)
-                        }
-                        override fun onAnimationCancel(animation: android.animation.Animator) {
-                            isAnimatingPill = false
-                            glassPill.setLayerType(View.LAYER_TYPE_NONE, null)
-                        }
-                    })
-                }
-                glide.start()
-            } else if (!isAnimatingPill) {
-                glassPill.translationX = targetX
-                glassPill.scaleX = 1f
-                glassPill.scaleY = 1f
+            glassPill.pivotX = targetW / 2f
+            if (glassPill.height > 0) {
+                glassPill.pivotY = glassPill.height / 2f
             }
+            return tabW
+        }
+
+        fun snapGlassPill(index: Int) {
+            if (glassPill == null) return
+            val tabW = ensurePillWidth()
+            if (tabW <= 0f) return
+            activePillAnimator?.cancel()
+            activePillAnimator = null
+            isAnimatingPill = false
+            glassPill.setLayerType(View.LAYER_TYPE_NONE, null)
+            glassPill.translationX = index * tabW
+            glassPill.scaleX = 1f
+            glassPill.scaleY = 1f
+        }
+
+        fun animateGlassPill(fromIndex: Int, toIndex: Int) {
+            if (glassPill == null) return
+            val tabW = ensurePillWidth()
+            if (tabW <= 0f) return
+            val targetX = toIndex * tabW
+            if (fromIndex == toIndex) {
+                snapGlassPill(toIndex)
+                return
+            }
+            activePillAnimator?.cancel()
+            isAnimatingPill = true
+            val startX = fromIndex * tabW
+            val distance = kotlin.math.abs(toIndex - fromIndex).coerceAtLeast(1)
+            val durationMs = (240L + (distance - 1) * 35L).coerceAtMost(360L)
+            glassPill.translationX = startX
+            glassPill.scaleX = 1f
+            glassPill.scaleY = 1f
+            glassPill.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            val glide = AnimatorSet().apply {
+                duration = durationMs
+                interpolator = smoothEase
+                playTogether(
+                    ObjectAnimator.ofFloat(glassPill, View.TRANSLATION_X, startX, targetX),
+                    ObjectAnimator.ofFloat(glassPill, View.SCALE_X, 1f, 1.06f, 1f)
+                )
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        isAnimatingPill = false
+                        activePillAnimator = null
+                        glassPill.translationX = targetX
+                        glassPill.scaleX = 1f
+                        glassPill.scaleY = 1f
+                        glassPill.setLayerType(View.LAYER_TYPE_NONE, null)
+                    }
+                    override fun onAnimationCancel(animation: Animator) {
+                        isAnimatingPill = false
+                        activePillAnimator = null
+                        glassPill.setLayerType(View.LAYER_TYPE_NONE, null)
+                    }
+                })
+            }
+            activePillAnimator = glide
+            glide.start()
         }
 
         fun syncLandscapeSize() {
@@ -117,15 +159,21 @@ object BottomNavHelper {
                 lp.width = targetW
                 capsule.layoutParams = lp
             }
-            if (!isAnimatingPill && pendingAnimateTab != activeTab) {
-                positionGlassPill(activeTab.ordinal)
+            if (!isAnimatingPill) {
+                val snapIdx = queuedFromIdx
+                    ?: if (pendingAnimateTab == activeTab) lastTabIndex else activeTab.ordinal
+                snapGlassPill(snapIdx)
             }
         }
         syncLandscapeSize()
         navRoot.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> syncLandscapeSize() }
         tabsRow?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            if (!isAnimatingPill && pendingAnimateTab != activeTab) {
-                positionGlassPill(activeTab.ordinal)
+            if (!isAnimatingPill) {
+                val snapIdx = queuedFromIdx
+                    ?: if (pendingAnimateTab == activeTab) lastTabIndex else activeTab.ordinal
+                snapGlassPill(snapIdx)
+            } else {
+                ensurePillWidth()
             }
         }
 
@@ -162,12 +210,6 @@ object BottomNavHelper {
             tv.setTypeface(null, if (isActive) Typeface.BOLD else Typeface.NORMAL)
         }
 
-        styleItem(NavTab.SETTINGS, tabSettings, ivSettings, tvSettings, activeTab == NavTab.SETTINGS)
-        styleItem(NavTab.REPORT, tabReport, ivReport, tvReport, activeTab == NavTab.REPORT)
-        styleItem(NavTab.HOME, tabHome, ivHome, tvHome, activeTab == NavTab.HOME)
-        styleItem(NavTab.SO, tabSo, ivSo, tvSo, activeTab == NavTab.SO)
-        styleItem(NavTab.PRODUCT, tabProduct, ivProduct, tvProduct, activeTab == NavTab.PRODUCT)
-
         fun targetViewsFor(tab: NavTab): Triple<View, ImageView, TextView> = when (tab) {
             NavTab.SETTINGS -> Triple(tabSettings, ivSettings, tvSettings)
             NavTab.REPORT -> Triple(tabReport, ivReport, tvReport)
@@ -176,25 +218,93 @@ object BottomNavHelper {
             NavTab.PRODUCT -> Triple(tabProduct, ivProduct, tvProduct)
         }
 
-        fun playArrivalIfPending() {
+        fun applyVisualActiveTab(visualActive: NavTab) {
+            for (t in NavTab.values()) {
+                val (c, iv, tv) = targetViewsFor(t)
+                styleItem(t, c, iv, tv, t == visualActive)
+            }
+        }
+
+        // If arriving via a nav bar tap, initially render the previous tab as active so frame 0
+        // matches the departing screen seamlessly before the pill glides over.
+        val initialVisualTab = if (pendingAnimateTab == activeTab && lastTabIndex in NavTab.values().indices) {
+            NavTab.values()[lastTabIndex]
+        } else {
+            activeTab
+        }
+        applyVisualActiveTab(initialVisualTab)
+
+        fun startArrivalGlide(fromIdx: Int) {
+            pendingGlideRunnable?.let { navRoot.removeCallbacks(it) }
+            queuedFromIdx = fromIdx
+            val fromTab = NavTab.values().getOrNull(fromIdx)
+            val runGlide = Runnable {
+                pendingGlideRunnable = null
+                queuedFromIdx = null
+                animateGlassPill(fromIdx, activeTab.ordinal)
+                if (fromTab != null && fromTab != activeTab) {
+                    val (_, fromIv, fromTv) = targetViewsFor(fromTab)
+                    animateTabFadeOut(activity, fromIv, fromTv, fromTab, activeColor, inactiveColor)
+                }
+                val (c, iv, tv) = targetViewsFor(activeTab)
+                animateTabFillAndBounce(activity, c, iv, tv, activeTab, activeColor, inactiveColor)
+            }
+            pendingGlideRunnable = runGlide
+
+            if (tabsRow != null && tabsRow.width > 0) {
+                // Already measured (warm REORDER_TO_FRONT): snap to previous tab BEFORE frame 0 draws,
+                // then glide on the very next vsync frame.
+                snapGlassPill(fromIdx)
+                navRoot.postOnAnimation(runGlide)
+            } else {
+                // Cold launch: wait until first layout pass measures tabsRow, snap to previous tab
+                // before draw, then start the glide on the next clean vsync frame.
+                navRoot.doOnPreDraw {
+                    snapGlassPill(fromIdx)
+                    navRoot.postOnAnimation(runGlide)
+                }
+            }
+        }
+
+        fun prepareAndPlayArrival() {
             if (pendingAnimateTab == activeTab) {
                 val fromIdx = lastTabIndex
                 pendingAnimateTab = null
                 lastTabIndex = activeTab.ordinal
-                positionGlassPill(activeTab.ordinal, animateFrom = fromIdx)
-                val (c, iv, tv) = targetViewsFor(activeTab)
-                animateTabFillAndBounce(activity, c, iv, tv, activeTab, activeColor, inactiveColor)
-            } else if (!isAnimatingPill) {
+                if (fromIdx != activeTab.ordinal && fromIdx in NavTab.values().indices) {
+                    applyVisualActiveTab(NavTab.values()[fromIdx])
+                    startArrivalGlide(fromIdx)
+                } else {
+                    applyVisualActiveTab(activeTab)
+                    snapGlassPill(activeTab.ordinal)
+                }
+            } else if (!isAnimatingPill && pendingGlideRunnable == null) {
                 lastTabIndex = activeTab.ordinal
-                positionGlassPill(activeTab.ordinal)
+                applyVisualActiveTab(activeTab)
+                if (tabsRow != null && tabsRow.width > 0) {
+                    snapGlassPill(activeTab.ordinal)
+                } else {
+                    navRoot.doOnPreDraw {
+                        if (!isAnimatingPill && pendingGlideRunnable == null) {
+                            snapGlassPill(activeTab.ordinal)
+                        }
+                    }
+                }
             }
         }
 
-        // Run before the very first frame is painted so there is zero jump/flicker on arrival
-        navRoot.doOnPreDraw { playArrivalIfPending() }
-        navRoot.viewTreeObserver.addOnWindowFocusChangeListener { hasFocus ->
-            if (hasFocus) {
-                playArrivalIfPending()
+        if (activity is LifecycleOwner) {
+            activity.lifecycle.addObserver(LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    prepareAndPlayArrival()
+                }
+            })
+        } else {
+            navRoot.doOnPreDraw { prepareAndPlayArrival() }
+            navRoot.viewTreeObserver.addOnWindowFocusChangeListener { hasFocus ->
+                if (hasFocus) {
+                    prepareAndPlayArrival()
+                }
             }
         }
 
@@ -214,12 +324,14 @@ object BottomNavHelper {
                 animateTabFillAndBounce(activity, container, iv, tv, tab, activeColor, inactiveColor)
                 return
             }
-            // Instant zero-delay switch so the pill performs ONE butter-smooth glide on the arriving screen
+            // Instant zero-delay switch with no system window animation so the pill performs
+            // ONE continuous, butter-smooth glide on the arriving screen
             lastTabIndex = activeTab.ordinal
             pendingAnimateTab = tab
             dismissKeyboardAndClearFocus(activity)
             val intent = Intent(activity, cls).apply {
                 addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
             }
             activity.startActivity(intent)
             @Suppress("DEPRECATION")
@@ -244,6 +356,44 @@ object BottomNavHelper {
         }
     }
 
+    private fun animateTabFadeOut(
+        activity: Activity,
+        iv: ImageView,
+        tv: TextView,
+        tab: NavTab,
+        activeColor: Int,
+        inactiveColor: Int
+    ) {
+        iv.animate().cancel()
+        val filled = ContextCompat.getDrawable(activity, filledResFor(tab))?.mutate()
+        val outline = ContextCompat.getDrawable(activity, outlineResFor(tab))?.mutate()
+        if (filled != null && outline != null) {
+            val transition = TransitionDrawable(arrayOf(filled, outline)).apply {
+                isCrossFadeEnabled = true
+            }
+            iv.setImageDrawable(transition)
+            transition.startTransition(180)
+        } else {
+            iv.setImageResource(outlineResFor(tab))
+        }
+        tv.setTypeface(null, Typeface.NORMAL)
+        ValueAnimator.ofArgb(activeColor, inactiveColor).apply {
+            duration = 180L
+            addUpdateListener { va ->
+                val c = va.animatedValue as Int
+                iv.imageTintList = ColorStateList.valueOf(c)
+                tv.setTextColor(c)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    iv.setImageResource(outlineResFor(tab))
+                    iv.imageTintList = ColorStateList.valueOf(inactiveColor)
+                    tv.setTextColor(inactiveColor)
+                }
+            })
+        }.start()
+    }
+
     private fun animateTabFillAndBounce(
         activity: Activity,
         container: View,
@@ -263,20 +413,21 @@ object BottomNavHelper {
                 isCrossFadeEnabled = true
             }
             iv.setImageDrawable(transition)
-            transition.startTransition(260)
+            transition.startTransition(240)
         } else {
             iv.setImageResource(filledResFor(tab))
         }
+        tv.setTypeface(null, Typeface.BOLD)
 
         val colorAnim = ValueAnimator.ofArgb(inactiveColor, activeColor).apply {
-            duration = 260L
+            duration = 240L
             addUpdateListener { va ->
                 val c = va.animatedValue as Int
                 iv.imageTintList = ColorStateList.valueOf(c)
                 tv.setTextColor(c)
             }
             addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
+                override fun onAnimationEnd(animation: Animator) {
                     iv.setImageResource(filledResFor(tab))
                     iv.imageTintList = ColorStateList.valueOf(activeColor)
                     tv.setTextColor(activeColor)

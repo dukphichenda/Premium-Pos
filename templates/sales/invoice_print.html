@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Battambang:wght@400;700&family=Inter:wght@400;500;600;700;800&family=Kantumruy+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Moul&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Siemreap&display=swap" rel="stylesheet">
     <script src="{{ url_for('static', filename='vendor/html2canvas.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/html2pdf.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/html2pdf.bundle.min.js') }}" defer></script>
 
     <style>
         :root {
@@ -2202,7 +2202,11 @@
             <!-- Left: Shop Details -->
             <div class="inv-shop-brand">
                 {% if inv_settings.logo_url %}
+                {% if inv_settings.logo_url.startswith('/static/uploads/') %}
+                <img src="/api/mobile/logo-thumb?path={{ inv_settings.logo_url|urlencode }}" alt="Shop Logo" class="shop-logo-img">
+                {% else %}
                 <img src="{{ inv_settings.logo_url }}" alt="Shop Logo" class="shop-logo-img">
+                {% endif %}
                 {% else %}
                 <div class="shop-logo-placeholder">
                     <span>{{ (inv_settings.shop_name_en or company.name or 'IP')[:2] | upper }}</span>
@@ -3239,14 +3243,19 @@
             }
             document.body.classList.add('exporting-pdf');
 
-            // Wait for WebFonts to be fully rendered
+            // Wait for WebFonts (bounded to 350ms on Android mobile so Share is never stalled)
+            const isMobileBridge = !!(window.AndroidGalleryBridge && typeof window.AndroidGalleryBridge.saveJpg === 'function');
             if (document.fonts) {
-                await document.fonts.ready;
+                if (isMobileBridge) {
+                    await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 350))]);
+                } else {
+                    await document.fonts.ready;
+                }
             }
-            await new Promise(r => setTimeout(r, 120));
+            await new Promise(r => setTimeout(r, isMobileBridge ? 20 : 120));
 
-            // Calculate scale: 4x resolution requested by user
-            const renderScale = Math.max(4, scaleMultiplier);
+            // Use 2.2x on Android mobile share (crisp ~1750x2480px, ~4x faster) and 4x on desktop
+            const renderScale = isMobileBridge ? Math.min(scaleMultiplier, 2.2) : Math.max(4, scaleMultiplier);
 
             let rawCanvas = null;
             if (typeof html2canvas === 'function') {
@@ -3479,7 +3488,8 @@
             const savedZoomMode = isFitMode ? 'fit' : currentZoomLevel;
 
             try {
-                const a5Canvas = await generateA5InvoiceCanvas(4);
+                const isMobileBridge = !!(window.AndroidGalleryBridge && typeof window.AndroidGalleryBridge.saveJpg === 'function');
+                const a5Canvas = await generateA5InvoiceCanvas(isMobileBridge ? 2.2 : 4);
                 if (!a5Canvas) {
                     window.print();
                     return;
@@ -3488,8 +3498,8 @@
                 const orderNum = '{{ order.order_number }}' || 'Invoice';
                 const filename = `Invoice_${orderNum}.jpg`;
 
-                const dataUrl = a5Canvas.toDataURL('image/jpeg', 0.98);
-                if (window.AndroidGalleryBridge && typeof window.AndroidGalleryBridge.saveJpg === 'function') {
+                const dataUrl = a5Canvas.toDataURL('image/jpeg', isMobileBridge ? 0.90 : 0.98);
+                if (isMobileBridge) {
                     window.AndroidGalleryBridge.saveJpg(filename, dataUrl);
                 } else {
                     const link = document.createElement('a');
@@ -3638,9 +3648,10 @@
                     exportInvoiceToPdf();
                 }, 600);
             } else if (urlParams.get('autojpg') === '1') {
+                const fastDelay = (window.AndroidGalleryBridge && typeof window.AndroidGalleryBridge.saveJpg === 'function') ? 60 : 400;
                 setTimeout(function() {
                     exportInvoiceToJpg();
-                }, 600);
+                }, fastDelay);
             } else if (urlParams.get('autoshare') === 'telegram') {
                 setTimeout(function() {
                     shareInvoiceToTelegram();

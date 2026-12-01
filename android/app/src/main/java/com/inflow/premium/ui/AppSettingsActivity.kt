@@ -43,6 +43,9 @@ class AppSettingsActivity : AppCompatActivity() {
     private lateinit var api: ApiClient
     private val uiScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var cachedOverview: MobileSettingsOverview? = null
+    private var cachedVersionName: String? = null
+    private var lastBranchSignature: String? = null
+    private var skipNextResumeRefresh = false
 
     private data class SettingItemDef(
         val key: String,
@@ -103,6 +106,7 @@ class AppSettingsActivity : AppCompatActivity() {
 
         bindInfo()
         renderBranchesList()
+        skipNextResumeRefresh = true
         renderSettingsGroup(binding.llCompanySettings, companyDefs)
         renderSettingsGroup(binding.llSystemPrefs, systemDefs)
         prefetchOverview()
@@ -148,8 +152,12 @@ class AppSettingsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (::session.isInitialized) {
-            bindInfo()
-            renderBranchesList()
+            if (skipNextResumeRefresh) {
+                skipNextResumeRefresh = false
+            } else {
+                bindInfo()
+                renderBranchesList()
+            }
             InAppUpdater.resumePendingInstall(this)
         }
     }
@@ -200,11 +208,11 @@ class AppSettingsActivity : AppCompatActivity() {
             binding.ivSettingStoreLogo,
             binding.ivSettingFallbackLogo
         )
-        val verName = try {
+        val verName = cachedVersionName ?: try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: "3.5.0"
         } catch (_: Exception) {
             "3.5.0"
-        }
+        }.also { cachedVersionName = it }
         binding.btnCheckUpdate.text = "v$verName • Check OTA Direct Update"
         updateThemeSelectorUi()
     }
@@ -245,7 +253,19 @@ class AppSettingsActivity : AppCompatActivity() {
         }
     }
 
-    private fun renderBranchesList() {
+    private fun renderBranchesList(force: Boolean = false) {
+        val signature = buildString {
+            append(session.isMainAdmin()).append('|')
+            append(session.selectedBranch).append('|')
+            append(session.hqLogoUrl).append('|')
+            session.getBranches().forEach { b ->
+                append(b.id).append(':').append(b.name).append(':').append(b.logoUrl).append(',')
+            }
+        }
+        if (!force && signature == lastBranchSignature && binding.llBranchSwitchList.childCount > 0) {
+            return
+        }
+        lastBranchSignature = signature
         binding.llBranchSwitchList.removeAllViews()
         val inflater = LayoutInflater.from(this)
         val options = mutableListOf<Triple<String, String, String>>()
