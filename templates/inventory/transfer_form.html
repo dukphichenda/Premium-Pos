@@ -257,7 +257,7 @@
                                 <!-- UOM -->
                                 <td style="text-align: center;">
                                     <span class="badge" style="font-size: 11px; font-weight: 600; color: #475569; background: #F1F5F9; border: 1px solid #CBD5E1; padding: 3px 8px; border-radius: 5px;">
-                                        {{ line.uom or 'pcs.' }}
+                                        {{ line.uom or 'pcs.' }}{% if (line.uom_factor or 1)|float > 1 %} ({{ "{:,.0f}".format(line.uom_factor|float) }}x){% endif %}
                                     </span>
                                 </td>
                                 <!-- Source On Hand -->
@@ -275,8 +275,13 @@
                                 <!-- Transfer Qty -->
                                 <td style="text-align: center;">
                                     <div class="inflow-trf-pill pill-transfer-qty">
-                                        {{ "{:,.0f}".format(line.quantity or 0) }}
+                                        {{ "{:,.2f}".format(line.quantity or 0) if ((line.quantity or 0)|float % 1 != 0) else "{:,.0f}".format(line.quantity or 0) }}
                                     </div>
+                                    {% if (line.uom_factor or 1)|float > 1 %}
+                                    <div style="font-size: 10.5px; color: #64748B; font-weight: 600; margin-top: 2px;">
+                                        = {{ "{:,.0f}".format((line.quantity or 0)|float * (line.uom_factor or 1)|float) }} {{ line.product_uom or 'pcs.' }}
+                                    </div>
+                                    {% endif %}
                                 </td>
                                 <!-- Status -->
                                 <td style="text-align: center;">
@@ -346,7 +351,11 @@
             <!-- Bottom Action Footer Bar -->
             <div class="inflow-trf-bottom-bar">
                 <div class="inflow-trf-footer-shortcuts">
+                    {% if not is_detail %}
                     <span>Shortcuts: Press <kbd>F2</kbd> to search item • <kbd>Enter</kbd> to navigate</span>
+                    {% else %}
+                    <span style="color: #059669; font-weight: 600;">✓ Transfer completed and recorded in inventory</span>
+                    {% endif %}
                 </div>
                 <div class="inflow-trf-footer-actions">
                     {% if not is_detail %}
@@ -1148,11 +1157,22 @@ let isDirty = false;
 let isSubmitting = false;
 
 document.addEventListener('DOMContentLoaded', () => {
-    // 1. Preload lines if viewing existing draft or transfer
+    // 1. Preload lines: for Completed transfers (IS_DETAIL), rows are already rendered read-only by Jinja — only compute summary badges!
     try {
         const rawLines = {{ lines_json | safe }};
         if (Array.isArray(rawLines) && rawLines.length > 0) {
-            rawLines.forEach(l => addTransferRowToTable(l));
+            if (IS_DETAIL) {
+                rawLines.forEach(l => {
+                    const pid = l.id || l.product_id;
+                    loadedTransferItems.set(pid, {
+                        product_id: pid,
+                        transfer_qty: parseFloat(l.quantity || 0) || 0,
+                        uom_factor: parseFloat(l.uom_factor || 1.0) || 1.0
+                    });
+                });
+            } else {
+                rawLines.forEach(l => addTransferRowToTable(l));
+            }
         }
     } catch (e) {
         console.warn("Could not preload transfer lines:", e);
@@ -1514,6 +1534,15 @@ function addTransferRowToTable(product) {
     const available = parseFloat(product.source_available !== undefined ? product.source_available : (product.available_qty || (onHand - reserved)));
     const transferQty = parseFloat(product.quantity || 1);
 
+    const packsPerCase = parseFloat(product.packs_per_case || 0) || 0;
+    const pcsPerPack = parseFloat(product.pcs_per_pack || 0) || 0;
+    const rawSalesStd = parseFloat(product.sales_uom_ratio_std || 0) || 0;
+    const rawSalesRat = parseFloat(product.sales_uom_ratio || 0) || 0;
+    const resolvedSalesRatio = rawSalesStd > 1 ? rawSalesStd : (rawSalesRat > 1 ? rawSalesRat : ((packsPerCase > 0 && pcsPerPack > 0 && packsPerCase * pcsPerPack > 1) ? (packsPerCase * pcsPerPack) : (rawSalesStd || rawSalesRat || 1.0)));
+    const rawPurchStd = parseFloat(product.purchasing_uom_ratio_std || 0) || 0;
+    const rawPurchRat = parseFloat(product.purchasing_uom_ratio || 0) || 0;
+    const resolvedPurchRatio = rawPurchStd > 1 ? rawPurchStd : (rawPurchRat > 1 ? rawPurchRat : ((packsPerCase > 0 && pcsPerPack > 0 && packsPerCase * pcsPerPack > 1) ? (packsPerCase * pcsPerPack) : (rawPurchStd || rawPurchRat || 1.0)));
+
     const item = {
         product_id: pid,
         name: product.name || product.product_name,
@@ -1524,9 +1553,11 @@ function addTransferRowToTable(product) {
         uom: chosenUom,
         uom_factor: factor,
         sales_uom: product.sales_uom || '',
-        sales_uom_ratio: parseFloat(product.sales_uom_ratio || product.sales_uom_ratio_std || 1.0) || 1.0,
+        sales_uom_ratio: resolvedSalesRatio,
         purchasing_uom: product.purchasing_uom || '',
-        purchasing_uom_ratio: parseFloat(product.purchasing_uom_ratio || product.purchasing_uom_ratio_std || 1.0) || 1.0,
+        purchasing_uom_ratio: resolvedPurchRatio,
+        packs_per_case: packsPerCase,
+        pcs_per_pack: pcsPerPack,
         source_on_hand: onHand,
         source_reserved: reserved,
         source_available: available,
@@ -1593,6 +1624,7 @@ function addTransferRowToTable(product) {
                    oninput="onTransferQtyInput(${pid}, this.value)"
                    onfocus="this.select()"
                    onkeydown="onQtyKeyDown(event, ${pid})">
+            <div id="base_qty_hint_${pid}" style="font-size: 10.5px; color: #0284C7; font-weight: 700; margin-top: 2px; display: none;"></div>
         </td>
 
         <!-- Availability Status -->
@@ -1619,23 +1651,48 @@ function addTransferRowToTable(product) {
     updateTransferTotals();
 }
 
-// UOM options
+// UOM options (Base UOM, Pack, Sales UOM / Case, Purchasing UOM)
 function getTrfUomOptionsHtml(item) {
-    let opts = [];
-    opts.push({ name: item.base_uom, factor: 1.0, label: `${item.base_uom} (1x)` });
-    if (item.sales_uom && item.sales_uom.trim().toLowerCase() !== item.base_uom.trim().toLowerCase()) {
-        opts.push({ name: item.sales_uom, factor: item.sales_uom_ratio, label: `${item.sales_uom} (${item.sales_uom_ratio}x)` });
+    const opts = [];
+    const seen = new Set();
+    function addOpt(name, factor) {
+        const clean = String(name || '').trim();
+        if (!clean) return;
+        const key = clean.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        const f = parseFloat(factor || 1.0) || 1.0;
+        const fTxt = Number.isInteger(f) ? f.toLocaleString() : Number(f.toFixed(2)).toLocaleString();
+        opts.push({ name: clean, factor: f, label: `${clean} (${fTxt}x)` });
     }
-    if (item.purchasing_uom && item.purchasing_uom.trim().toLowerCase() !== item.base_uom.trim().toLowerCase() &&
-        (!item.sales_uom || item.purchasing_uom.trim().toLowerCase() !== item.sales_uom.trim().toLowerCase())) {
-        opts.push({ name: item.purchasing_uom, factor: item.purchasing_uom_ratio, label: `${item.purchasing_uom} (${item.purchasing_uom_ratio}x)` });
+
+    // 1. Base unit (e.g. pcs.)
+    addOpt(item.base_uom || 'pcs.', 1.0);
+
+    // 2. Pack unit (if pcs_per_pack > 1)
+    if (item.pcs_per_pack && item.pcs_per_pack > 1) {
+        addOpt('pack', item.pcs_per_pack);
     }
-    const existing = opts.find(o => o.name.toLowerCase() === (item.uom || '').toLowerCase());
-    if (!existing && item.uom && item.uom !== item.base_uom) {
-        opts.push({ name: item.uom, factor: item.uom_factor || 1.0, label: `${item.uom} (${item.uom_factor || 1.0}x)` });
+
+    // 3. Sales UOM (e.g. cases / case / box / bag)
+    if (item.sales_uom) {
+        addOpt(item.sales_uom, item.sales_uom_ratio || 1.0);
+    } else if (item.packs_per_case && item.pcs_per_pack && (item.packs_per_case * item.pcs_per_pack) > 1) {
+        addOpt('cases', item.packs_per_case * item.pcs_per_pack);
     }
+
+    // 4. Purchasing UOM (if distinct)
+    if (item.purchasing_uom) {
+        addOpt(item.purchasing_uom, item.purchasing_uom_ratio || 1.0);
+    }
+
+    // 5. Preserve saved custom UOM if not in list
+    if (item.uom) {
+        addOpt(item.uom, item.uom_factor || 1.0);
+    }
+
     return opts.map(o => {
-        const isSel = (item.uom && item.uom.trim().toLowerCase() === o.name.trim().toLowerCase());
+        const isSel = (item.uom && item.uom.trim().toLowerCase() === o.name.toLowerCase());
         return `<option value="${o.name}" data-factor="${o.factor}" ${isSel ? 'selected' : ''}>${o.label}</option>`;
     }).join('');
 }
@@ -1649,6 +1706,7 @@ function onRowUomChanged(pid, newUom) {
     item.uom = newUom;
     item.uom_factor = parseFloat(opt.dataset.factor || 1.0) || 1.0;
     updateRowVisuals(pid);
+    updateTransferTotals();
     markTransferDirty();
 }
 
@@ -1675,6 +1733,17 @@ function updateRowVisuals(pid) {
 
     const qtyInp = document.getElementById(`trf_qty_${pid}`);
     const statusCell = document.getElementById(`status_cell_${pid}`);
+    const baseHint = document.getElementById(`base_qty_hint_${pid}`);
+
+    if (baseHint) {
+        if (factor > 1 && item.transfer_qty > 0) {
+            baseHint.textContent = `= ${formatNum(requiredBaseQty)} ${item.base_uom || 'pcs.'}`;
+            baseHint.style.display = 'block';
+        } else {
+            baseHint.textContent = '';
+            baseHint.style.display = 'none';
+        }
+    }
 
     if (statusCell) {
         statusCell.innerHTML = getAvailabilityStatusHtml(requiredBaseQty, available);

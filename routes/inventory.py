@@ -323,6 +323,7 @@ def api_products_for_adjustment():
             p.id, p.sku, p.name, p.uom, p.image_url, p.category_id,
             p.sales_uom, p.sales_uom_ratio, p.sales_uom_ratio_std,
             p.purchasing_uom, p.purchasing_uom_ratio, p.purchasing_uom_ratio_std,
+            p.packs_per_case, p.pcs_per_pack,
             COALESCE(c.name, 'General') as category_name,
             COALESCE(i.quantity, 0) as on_hand_qty,
             COALESCE(NULLIF(i.reserved_quantity, 0), open_so.reserved_qty, 0) as reserved_qty,
@@ -351,6 +352,19 @@ def api_products_for_adjustment():
         {limit_sql}
     """
     products = query_all(sql, tuple(params))
+    def _resolve_uom_ratio(std_val, ratio_val, packs_case=None, pcs_pack=None):
+        s = float(std_val or 0)
+        r = float(ratio_val or 0)
+        if s > 1:
+            return s
+        if r > 1:
+            return r
+        pc = float(packs_case or 0)
+        pp = float(pcs_pack or 0)
+        if pc > 0 and pp > 0 and (pc * pp) > 1:
+            return pc * pp
+        return s or r or 1.0
+
     return jsonify({
         'success': True,
         'count': len(products),
@@ -360,12 +374,14 @@ def api_products_for_adjustment():
                 'id': p['id'],
                 'sku': p['sku'],
                 'name': p['name'],
-                'uom': p.get('uom') or 'Pcs',
-                'base_uom': p.get('uom') or 'Pcs',
+                'uom': p.get('uom') or 'pcs.',
+                'base_uom': p.get('uom') or 'pcs.',
                 'sales_uom': p.get('sales_uom') or '',
-                'sales_uom_ratio': float(p.get('sales_uom_ratio_std') or p.get('sales_uom_ratio') or 1.0),
+                'sales_uom_ratio': _resolve_uom_ratio(p.get('sales_uom_ratio_std'), p.get('sales_uom_ratio'), p.get('packs_per_case'), p.get('pcs_per_pack')),
                 'purchasing_uom': p.get('purchasing_uom') or '',
-                'purchasing_uom_ratio': float(p.get('purchasing_uom_ratio_std') or p.get('purchasing_uom_ratio') or 1.0),
+                'purchasing_uom_ratio': _resolve_uom_ratio(p.get('purchasing_uom_ratio_std'), p.get('purchasing_uom_ratio'), p.get('packs_per_case'), p.get('pcs_per_pack')),
+                'packs_per_case': float(p.get('packs_per_case') or 0),
+                'pcs_per_pack': float(p.get('pcs_per_pack') or 0),
                 'image_url': p.get('image_url') or '',
                 'category_id': p.get('category_id'),
                 'category_name': p.get('category_name') or 'General',
@@ -618,7 +634,7 @@ def list_transfers():
         FROM stock_transfers
     """) or {}
     total_units_row = query_one("""
-        SELECT COALESCE(SUM(stl.quantity), 0) as total_units 
+        SELECT COALESCE(SUM(stl.quantity * COALESCE(stl.uom_factor, 1)), 0) as total_units 
         FROM stock_transfer_lines stl 
         JOIN stock_transfers st ON stl.transfer_id = st.id 
         WHERE UPPER(COALESCE(st.status, '')) = 'COMPLETED'
@@ -647,7 +663,7 @@ def list_transfers():
             fl.name as from_location_name,
             tl.name as to_location_name,
             COUNT(stl.id) as item_count,
-            COALESCE(SUM(stl.quantity), 0) as total_units
+            COALESCE(SUM(stl.quantity * COALESCE(stl.uom_factor, 1)), 0) as total_units
         FROM stock_transfers st
         JOIN locations fl ON st.from_location_id = fl.id
         JOIN locations tl ON st.to_location_id = tl.id
@@ -689,7 +705,7 @@ def new_transfer():
             st.id, st.transfer_number, st.transfer_date, st.status, st.notes,
             fl.name as from_location_name, tl.name as to_location_name,
             COUNT(stl.id) as item_count,
-            COALESCE(SUM(stl.quantity), 0) as total_units
+            COALESCE(SUM(stl.quantity * COALESCE(stl.uom_factor, 1)), 0) as total_units
         FROM stock_transfers st
         JOIN locations fl ON st.from_location_id = fl.id
         JOIN locations tl ON st.to_location_id = tl.id
@@ -747,6 +763,8 @@ def view_transfer(id):
             p.purchasing_uom,
             p.purchasing_uom_ratio,
             p.purchasing_uom_ratio_std,
+            p.packs_per_case,
+            p.pcs_per_pack,
             COALESCE(c.name, 'General') as category_name,
             COALESCE(src_inv.quantity, 0) as current_on_hand,
             COALESCE(open_so.reserved_qty, 0) as current_reserved,
@@ -773,6 +791,14 @@ def view_transfer(id):
 
     lines_data = []
     for l in lines:
+        s_std = float(l.get('sales_uom_ratio_std') or 0)
+        s_rat = float(l.get('sales_uom_ratio') or 0)
+        p_std = float(l.get('purchasing_uom_ratio_std') or 0)
+        p_rat = float(l.get('purchasing_uom_ratio') or 0)
+        pk_case = float(l.get('packs_per_case') or 0)
+        pcs_pk = float(l.get('pcs_per_pack') or 0)
+        eff_sales_ratio = s_std if s_std > 1 else (s_rat if s_rat > 1 else (pk_case * pcs_pk if (pk_case > 0 and pcs_pk > 0 and pk_case * pcs_pk > 1) else (s_std or s_rat or 1.0)))
+        eff_purch_ratio = p_std if p_std > 1 else (p_rat if p_rat > 1 else (pk_case * pcs_pk if (pk_case > 0 and pcs_pk > 0 and pk_case * pcs_pk > 1) else (p_std or p_rat or 1.0)))
         lines_data.append({
             'product_id': l['product_id'],
             'sku': l.get('product_sku') or '',
@@ -783,9 +809,11 @@ def view_transfer(id):
             'base_uom': l.get('product_uom') or 'pcs.',
             'uom_factor': float(l.get('uom_factor') or 1.0),
             'sales_uom': l.get('sales_uom') or '',
-            'sales_uom_ratio': float(l.get('sales_uom_ratio') or l.get('sales_uom_ratio_std') or 1.0),
+            'sales_uom_ratio': eff_sales_ratio,
             'purchasing_uom': l.get('purchasing_uom') or '',
-            'purchasing_uom_ratio': float(l.get('purchasing_uom_ratio') or l.get('purchasing_uom_ratio_std') or 1.0),
+            'purchasing_uom_ratio': eff_purch_ratio,
+            'packs_per_case': pk_case,
+            'pcs_per_pack': pcs_pk,
             'source_on_hand': float(l.get('current_on_hand') if l.get('current_on_hand') is not None else (l.get('source_on_hand') or 0)),
             'source_reserved': float(l.get('current_reserved') or 0),
             'source_available': float(l.get('current_available') if l.get('current_available') is not None else (l.get('source_available') or 0)),
@@ -798,7 +826,7 @@ def view_transfer(id):
             st.id, st.transfer_number, st.transfer_date, st.status, st.notes,
             fl.name as from_location_name, tl.name as to_location_name,
             COUNT(stl.id) as item_count,
-            COALESCE(SUM(stl.quantity), 0) as total_units
+            COALESCE(SUM(stl.quantity * COALESCE(stl.uom_factor, 1)), 0) as total_units
         FROM stock_transfers st
         JOIN locations fl ON st.from_location_id = fl.id
         JOIN locations tl ON st.to_location_id = tl.id
@@ -847,15 +875,16 @@ def save_transfer():
             transfer_number = _get_next_trf_number()
 
         with get_db_cursor(commit=True) as cur:
+            # 0. Prevent editing or re-completing an already completed transfer
+            if transfer_id:
+                cur.execute("SELECT status FROM stock_transfers WHERE id = %s", (transfer_id,))
+                existing = cur.fetchone()
+                if existing and (existing.get('status') or '').upper() == 'COMPLETED':
+                    return jsonify({'success': False, 'message': 'This transfer has already been completed and cannot be modified.'}), 400
+
             # 1. If completing, check stock availability in source location (warn in response if negative, never block)
             insufficient_items = []
             if status == 'COMPLETED':
-                if transfer_id:
-                    cur.execute("SELECT status FROM stock_transfers WHERE id = %s", (transfer_id,))
-                    existing = cur.fetchone()
-                    if existing and existing['status'] == 'COMPLETED':
-                        return jsonify({'success': False, 'message': 'This transfer has already been completed.'}), 400
-
                 for l in lines:
                     pid = int(l['product_id'])
                     qty = float(l.get('quantity') or 0)
