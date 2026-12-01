@@ -965,11 +965,13 @@ html[data-view-mode="mobile"] #universalMobileNavBar {
 
     <!-- Category Filter Horizontal Strip -->
     <nav class="mob-rep-cat-strip" id="mobRepCatStrip">
+        {% if not is_branch_user %}
         <button type="button" class="mob-rep-cat-btn {% if selected_cat == 'branch' %}active{% endif %}" data-cat="branch" onclick="switchMobileReportCat('branch')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
             <span>Branch Reports</span>
-            <span class="mob-rep-cat-pill-count" id="badge-branch-count">{% if not is_branch_user %}2{% else %}1{% endif %}</span>
+            <span class="mob-rep-cat-pill-count" id="badge-branch-count">1</span>
         </button>
+        {% endif %}
         <button type="button" class="mob-rep-cat-btn {% if selected_cat in ['sales', ''] or not selected_cat %}active{% endif %}" data-cat="sales" onclick="switchMobileReportCat('sales')">
             <span style="font-weight: 800; font-size: 13px;">$</span>
             <span>Sales</span>
@@ -1032,27 +1034,29 @@ html[data-view-mode="mobile"] #universalMobileNavBar {
 
         <!-- Cards Deck -->
         <div class="mob-rep-cards-deck" id="mobRepCardsDeck">
-            <!-- ===== CATEGORY 1: BRANCH REPORTS ===== -->
-            <a href="{{ url_for('reports.view_report', report_key='branch-sales-summary', branch=branch_scope) }}" onclick="openReportTab('branch-sales-summary'); return false;" class="mob-rep-card" data-mob-cat="branch" data-title="{% if not is_branch_user %}Branch Sales &amp; HQ Earnings{% else %}Branch Sales Summary{% endif %}" data-desc="{% if not is_branch_user %}Unified branch sales, Branch Costing profit, HQ Costing, and HQ Net Earnings in one page.{% else %}Summary of branch sales by product, total money sold, and Branch Costing sheet calculation.{% endif %}" data-freq="98">
+            {% if not is_branch_user %}
+            <!-- ===== CATEGORY 1: BRANCH REPORTS (HQ Only) ===== -->
+            <a href="{{ url_for('reports.view_report', report_key='branch-sales-summary', branch=branch_scope) }}" onclick="openReportTab('branch-sales-summary'); return false;" class="mob-rep-card" data-mob-cat="branch" data-title="Branch Sales &amp; HQ Earnings" data-desc="Unified branch sales, Branch Costing profit, HQ Costing, and HQ Net Earnings in one page." data-freq="98">
                 <div class="mob-rep-card-top">
                     <div class="mob-rep-card-left">
                         <div class="mob-rep-card-icon" style="background: #F3E8FF; color: #7E22CE;">🏬</div>
                         <div class="mob-rep-card-main">
                             <div class="mob-rep-card-title">
-                                <span>{% if not is_branch_user %}Branch Sales &amp; HQ Earnings{% else %}Branch Sales Summary{% endif %}</span>
+                                <span>Branch Sales &amp; HQ Earnings</span>
                                 <span class="mob-rep-card-chevron">›</span>
                             </div>
-                            <div class="mob-rep-card-desc">{% if not is_branch_user %}Unified branch sales, Branch Costing profit, HQ Costing, and HQ Net Earnings in one page.{% else %}Summary of branch sales by product, total money sold, and Branch Costing sheet calculation.{% endif %}</div>
+                            <div class="mob-rep-card-desc">Unified branch sales, Branch Costing profit, HQ Costing, and HQ Net Earnings in one page.</div>
                         </div>
                     </div>
                     <span class="mob-rep-card-star" onclick="toggleReportFavorite(this, event)">★</span>
                 </div>
                 <div class="mob-rep-chips-row">
                     <span class="mob-rep-chip chip-purple">🏬 Multi-Branch</span>
-                    {% if not is_branch_user %}<span class="mob-rep-chip chip-amber">🏢 Includes HQ Earnings</span>{% endif %}
+                    <span class="mob-rep-chip chip-amber">🏢 Includes HQ Earnings</span>
                     <span class="mob-rep-chip chip-sky">📊 Real-time</span>
                 </div>
             </a>
+            {% endif %}
 
             <!-- ===== CATEGORY 2: SALES REPORTS ===== -->
             <a href="{{ url_for('reports.view_report', report_key='sales-order-profit', branch=branch_scope) }}" onclick="openReportTab('sales-order-profit'); return false;" class="mob-rep-card" data-mob-cat="sales recent" data-title="Sales order profit" data-desc="List of sales orders and their gross profit" data-freq="99">
@@ -1577,7 +1581,8 @@ html[data-view-mode="mobile"] #universalMobileNavBar {
             <span class="inflow-hub-cat-badge">6</span>
         </div>
 
-        <!-- 10. Branch Reports -->
+        {% if not is_branch_user %}
+        <!-- 10. Branch Reports (HQ Only) -->
         <div class="inflow-hub-cat-item {% if selected_cat == 'branch' %}active{% endif %}" onclick="switchCategory('branch', event)" id="cat-branch-menu">
             <div class="inflow-hub-cat-left">
                 <div class="inflow-hub-cat-icon">🏬</div>
@@ -1585,6 +1590,7 @@ html[data-view-mode="mobile"] #universalMobileNavBar {
             </div>
             <span class="inflow-hub-cat-badge">1</span>
         </div>
+        {% endif %}
 
         <a href="https://www.inflowinventory.com/blog/inventory-reports/" target="_blank" class="inflow-hub-help-link">
             <span>Which report should I use?</span>
@@ -1804,16 +1810,18 @@ html[data-view-mode="mobile"] #universalMobileNavBar {
             </a>
         </div>
 
-        <!-- BRANCH REPORTS CARDS -->
+        {% if not is_branch_user %}
+        <!-- BRANCH REPORTS CARDS (HQ Only) -->
         <div class="inflow-hub-cards-container report-cat-section" id="section-branch" style="display: {% if selected_cat == 'branch' %}flex{% else %}none{% endif %};">
             <a href="{{ url_for('reports.view_report', report_key='branch-sales-summary', branch=branch_scope) }}" onclick="openReportTab('branch-sales-summary'); return false;" class="inflow-web-card" data-no-tab="true">
                 <div class="card-icon-badge">🏬</div>
                 <div class="card-content">
-                    <div class="card-title"><span>{% if not is_branch_user %}Branch Sales &amp; HQ Earnings{% else %}Branch Sales Summary{% endif %}</span><span class="card-chevron">›</span></div>
-                    <div class="card-desc">{% if not is_branch_user %}Unified report of branch sales, Branch Costing profit, HQ Costing, and HQ Net Earnings in one page.{% else %}Summary of branch sales by product, total money sold, and Branch Costing sheet calculation.{% endif %}</div>
+                    <div class="card-title"><span>Branch Sales &amp; HQ Earnings</span><span class="card-chevron">›</span></div>
+                    <div class="card-desc">Unified report of branch sales, Branch Costing profit, HQ Costing, and HQ Net Earnings in one page.</div>
                 </div>
             </a>
         </div>
+        {% endif %}
 
         <!-- GENERAL FALLBACK -->
         <div class="inflow-hub-cards-container report-cat-section" id="section-other" style="display: none;">

@@ -467,6 +467,8 @@ def reports_center():
     user_bid = session.get('branch_id')
     active_bid = session.get('active_branch_id')
     is_branch_user = bool(user_bid and user_role != 'main_admin')
+    if is_branch_user and selected_cat == 'branch':
+        selected_cat = 'sales'
 
     req_branch = request.args.get('branch', '').strip().lower()
     if is_branch_user:
@@ -548,6 +550,11 @@ def view_report(report_key):
         branch_scope = 'all'
     else:
         branch_scope = 'main'
+
+    # Restrict Branch Sales & HQ Earnings strictly to Headquarters logins (removed for branch logins)
+    if report_key in ('branch-sales-summary', 'hq-branch-earnings') and is_branch_user:
+        flash("Access restricted: Branch Sales & HQ Earnings is available to Headquarters only.", "warning")
+        return redirect(url_for('reports.reports_center', branch=branch_scope))
 
     # Unified page: redirect legacy hq-branch-earnings links into the single merged branch-sales-summary page
     if report_key == 'hq-branch-earnings':
@@ -2997,6 +3004,9 @@ def export_report(report_key):
         filename = f"Sales_Order_Summary_{start_date}_{end_date}.csv"
 
     elif report_key in ('branch-sales-summary', 'hq-branch-earnings'):
+        if is_branch_user:
+            flash("Access restricted: Branch Sales & HQ Earnings is available to Headquarters only.", "warning")
+            return redirect(url_for('reports.reports_center', branch=branch_scope))
         show_hq_earnings = (not is_branch_user) and (not session.get('is_branch_mode'))
 
         costing_scheme_id_param = request.args.get('costing_scheme_id', '').strip()
