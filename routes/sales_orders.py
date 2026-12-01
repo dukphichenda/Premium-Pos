@@ -2745,7 +2745,12 @@ def detail_order(id):
         branch_scope = request.args.get('branch') or (str(order['branch_id']) if order.get('branch_id') else 'main')
 
         ord_bid = order.get('branch_id')
-        if ord_bid:
+        order_branch_key = str(ord_bid) if ord_bid else 'main'
+        cached_cust_branch = (request.headers.get('X-Inflow-Cust-Branch') or '').strip()
+        if cached_cust_branch and cached_cust_branch == order_branch_key:
+            # Client already has the matching branch customer dropdown cached in DOM (saves ~4.7MB per click!)
+            partial_custs = []
+        elif ord_bid:
             partial_custs = query_all("""
                 SELECT id, name, contact_name, phone, branch_id,
                        COALESCE(NULLIF(shipping_address, ''), NULLIF(address1, ''), NULLIF(billing_address, ''), NULLIF(address2, ''), '') as customer_address,

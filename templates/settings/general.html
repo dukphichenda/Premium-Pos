@@ -3399,11 +3399,1272 @@ function updateLivePreview() {
     if (totalEl) totalEl.innerText = '$' + (1250.0).toFixed(tDec);
 }
 
-document.addEventListener('DOMContentLoaded', function() {
+// ==========================================
+// INVOICE CUSTOMIZATION SCRIPTS
+// ==========================================
+function updateInvoicePreview() {
+    const font = document.getElementById('invFontFamily')?.value || 'Kantumruy Pro';
+    const primaryColor = document.getElementById('invColorHex')?.value || '#0284C7';
+    
+    const miniSheet = document.getElementById('invoiceMiniSheet');
+    if (miniSheet) {
+        miniSheet.style.fontFamily = `'${font}', sans-serif`;
+        miniSheet.style.setProperty('--preview-primary', primaryColor);
+    }
+
+    // Dynamic Color updates
+    const titleKh = document.getElementById('prevMockTitleKh');
+    if (titleKh) titleKh.style.color = primaryColor;
+    const shopEn = document.getElementById('prevMockShopNameEn');
+    const theadTr = document.getElementById('prevTheadTr') || (miniSheet ? miniSheet.querySelector('thead tr') : null);
+    if (theadTr) {
+        theadTr.style.background = 'transparent';
+        theadTr.style.color = primaryColor;
+        theadTr.style.borderTopColor = primaryColor;
+        theadTr.style.borderBottomColor = primaryColor;
+        theadTr.querySelectorAll('th').forEach(th => {
+            th.style.color = primaryColor;
+        });
+    }
+
+    // Text fields sync
+    const shopKhVal = document.getElementById('invShopNameKh')?.value;
+    const shopEnVal = document.getElementById('invShopNameEn')?.value;
+    const addrKhVal = document.getElementById('invShopAddrKh')?.value;
+    const phoneVal = document.getElementById('invShopPhone')?.value;
+    const vatVal = document.getElementById('invShopVat')?.value;
+    const titKhVal = document.getElementById('invTitleKh')?.value;
+    const titEnVal = document.getElementById('invTitleEn')?.value;
+    const termsVal = document.getElementById('invPaymentTerms')?.value;
+    const bankVal = document.getElementById('invBankName')?.value;
+    const accNameVal = document.getElementById('invAccountName')?.value;
+    const accNoVal = document.getElementById('invAccountNumber')?.value;
+    const footKhVal = document.getElementById('invFooterKh')?.value;
+    const footEnVal = document.getElementById('invFooterEn')?.value;
+
+    if (shopKhVal && document.getElementById('prevMockShopNameKh')) document.getElementById('prevMockShopNameKh').innerText = shopKhVal;
+    if (shopEnVal && document.getElementById('prevMockShopNameEn')) document.getElementById('prevMockShopNameEn').innerText = shopEnVal;
+    if (addrKhVal && document.getElementById('prevMockShopAddrKh')) document.getElementById('prevMockShopAddrKh').innerText = addrKhVal;
+    if (phoneVal && document.getElementById('prevMockPhone')) document.getElementById('prevMockPhone').innerText = phoneVal;
+    if (vatVal && document.getElementById('prevMockVat')) document.getElementById('prevMockVat').innerText = vatVal;
+    if (titKhVal && document.getElementById('prevMockTitleKh')) document.getElementById('prevMockTitleKh').innerText = titKhVal;
+    if (titEnVal && document.getElementById('prevMockTitleEn')) document.getElementById('prevMockTitleEn').innerText = titEnVal;
+    if (termsVal && document.getElementById('prevMockTerms')) document.getElementById('prevMockTerms').innerText = termsVal;
+    if (bankVal && document.getElementById('prevMockBankName')) document.getElementById('prevMockBankName').innerText = bankVal;
+    if (accNameVal && document.getElementById('prevMockAccName')) document.getElementById('prevMockAccName').innerText = accNameVal;
+    if (accNoVal && document.getElementById('prevMockAccNo')) document.getElementById('prevMockAccNo').innerText = accNoVal;
+    if (footKhVal && document.getElementById('prevMockFooterKh')) document.getElementById('prevMockFooterKh').innerText = footKhVal;
+    if (footEnVal && document.getElementById('prevMockFooterEn')) document.getElementById('prevMockFooterEn').innerText = footEnVal;
+
+    // Exchange Rate & KHR Live Calculation
+    const rateInput = document.getElementById('invExchangeRate');
+    const rate = parseFloat(rateInput?.value || 4100.0) || 4100.0;
+    const totalUsd = 1440.0;
+    const balanceUsd = 440.0;
+    const khrTotal = Math.round((totalUsd * rate) / 100) * 100;
+    const khrBalance = Math.round((balanceUsd * rate) / 100) * 100;
+
+    const khrTotalEl = document.getElementById('prevMockKhrTotalVal');
+    const rateNoticeEl = document.getElementById('prevMockRateNotice');
+    const khrBalanceEl = document.getElementById('prevMockKhrBalanceVal');
+    const ratePillEl = document.getElementById('invRateExamplePill');
+
+    if (khrTotalEl) khrTotalEl.innerText = khrTotal.toLocaleString('en-US') + ' ៛';
+    if (rateNoticeEl) rateNoticeEl.innerText = `(អត្រាប្តូរប្រាក់ / Rate: 1$ = ${rate.toLocaleString('en-US')} ៛)`;
+    if (khrBalanceEl) khrBalanceEl.innerText = khrBalance.toLocaleString('en-US') + ' ៛';
+    if (ratePillEl) ratePillEl.innerText = `Sample: $1,440.00 USD × ${rate.toLocaleString('en-US')} = ${khrTotal.toLocaleString('en-US')} ៛ (rounded to nearest 100 ៛)`;
+
+    // Toggle KHR
+    const enableKhr = document.getElementById('invEnableKhr')?.checked;
+    const khrRow = document.getElementById('prevMockKhrRow');
+    const khrBalRow = document.getElementById('prevMockKhrBalanceRow');
+    if (khrRow) khrRow.style.display = enableKhr ? 'block' : 'none';
+    if (khrBalRow) khrBalRow.style.display = enableKhr ? 'block' : 'none';
+    // Toggle Tax
+    const showTax = document.getElementById('invShowTax')?.checked;
+    document.querySelectorAll('.prev-row-tax').forEach(el => {
+        el.style.display = showTax ? 'flex' : 'none';
+    });
+
+    // Toggle Signatures
+    const showSig = document.getElementById('invShowSig')?.checked;
+    const sigBox = document.getElementById('prevMockSigBox');
+    if (sigBox) sigBox.style.display = showSig ? 'flex' : 'none';
+
+    // Unit Price Decimals in Mock Table
+    const priceDec = parseInt(document.getElementById('invUnitPriceDecimals')?.value || '3', 10);
+    document.querySelectorAll('.prev-mock-price').forEach(el => {
+        const rawP = parseFloat(el.getAttribute('data-price') || '0');
+        el.innerText = '$' + rawP.toFixed(priceDec);
+    });
+
+    // Render & sync layout positions and sizes
+    renderInvoiceLayout();
+}
+
+function syncColorInput(val) {
+    const hexInput = document.getElementById('invColorHex');
+    if (hexInput) hexInput.value = val;
     updateInvoicePreview();
-    initDirectPreviewInteractions();
-    updateLiveExchangeCalc();
-    goToWizardStep(1);
+}
+
+function syncColorPicker(val) {
+    if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
+        const picker = document.getElementById('invColorPicker');
+        if (picker) picker.value = val;
+    }
+    updateInvoicePreview();
+}
+
+function setPresetColor(hex) {
+    const hexInput = document.getElementById('invColorHex');
+    const picker = document.getElementById('invColorPicker');
+    if (hexInput) hexInput.value = hex;
+    if (picker) picker.value = hex;
+    updateInvoicePreview();
+}
+
+function setPresetRate(rate) {
+    const rateInput = document.getElementById('invExchangeRate');
+    if (rateInput) {
+        rateInput.value = rate;
+        updateInvoicePreview();
+    }
+}
+
+function previewLogoFile(input) {
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const thumb = document.getElementById('invLogoPreviewThumb');
+            const placeholder = document.getElementById('invLogoPlaceholder');
+            const mockLogo = document.getElementById('prevMockLogo');
+            if (thumb) {
+                thumb.src = e.target.result;
+                thumb.style.display = 'block';
+            }
+            if (placeholder) placeholder.style.display = 'none';
+            if (mockLogo) {
+                mockLogo.src = e.target.result;
+                mockLogo.style.display = 'block';
+            }
+        };
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+
+function toggleRemoveLogo(cb) {
+    const mockLogo = document.getElementById('prevMockLogo');
+    const thumb = document.getElementById('invLogoPreviewThumb');
+    const placeholder = document.getElementById('invLogoPlaceholder');
+    if (cb.checked) {
+        if (mockLogo) mockLogo.style.display = 'none';
+        if (thumb) thumb.style.display = 'none';
+        if (placeholder) placeholder.style.display = 'block';
+    } else {
+        if (mockLogo) mockLogo.style.display = 'block';
+        if (thumb) thumb.style.display = 'block';
+        if (placeholder) placeholder.style.display = 'none';
+    }
+}
+
+function previewQrFile(input) {
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const thumb = document.getElementById('invQrPreviewThumb');
+            const placeholder = document.getElementById('invQrPlaceholder');
+            const mockQr = document.getElementById('prevMockQr');
+            if (thumb) {
+                thumb.src = e.target.result;
+                thumb.style.display = 'block';
+            }
+            if (placeholder) placeholder.style.display = 'none';
+            if (mockQr) {
+                mockQr.src = e.target.result;
+                mockQr.style.display = 'block';
+            }
+        };
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+
+function toggleRemoveQr(cb) {
+    const mockQr = document.getElementById('prevMockQr');
+    const thumb = document.getElementById('invQrPreviewThumb');
+    if (cb.checked) {
+        if (mockQr) mockQr.src = '/static/uploads/invoice/sample_khqr.png';
+        if (thumb) thumb.src = '/static/uploads/invoice/sample_khqr.png';
+    }
+}
+
+// ==========================================
+// INVOICE LAYOUT STATE & DIRECT LIVE PREVIEW INTERACTIVITY
+// ==========================================
+let currentQrSize = parseInt('{{ inv_settings.qr_size or 180 }}') || 180;
+let currentQrPos = '{{ inv_settings.qr_position or "left" }}';
+let currentBankSize = parseFloat('{{ inv_settings.bank_info_size or "8.5" }}') || 8.5;
+let currentBankPos = '{{ inv_settings.bank_info_position or "below_qr" }}';
+let currentQrOffsetX = parseInt('{{ inv_settings.qr_offset_x or 0 }}') || 0;
+let currentQrOffsetY = parseInt('{{ inv_settings.qr_offset_y or 0 }}') || 0;
+let currentBankOffsetX = parseInt('{{ inv_settings.bank_offset_x or 0 }}') || 0;
+let currentBankOffsetY = parseInt('{{ inv_settings.bank_offset_y or 0 }}') || 0;
+
+let layoutSaveTimeout = null;
+
+function renderInvoiceLayout() {
+    const container = document.getElementById('prevBottomSection');
+    const qrWrapper = document.getElementById('prevMockQrWrapper');
+    const bankWrapper = document.getElementById('prevMockBankWrapper');
+    const totalsWrapper = document.getElementById('prevMockTotalsWrapper');
+    const qrImg = document.getElementById('prevMockQr');
+    const bankCard = document.getElementById('prevMockBankCard');
+
+    if (!container || !qrWrapper || !bankWrapper || !totalsWrapper) return;
+
+    // Apply QR sizes
+    if (qrImg) {
+        qrImg.style.width = currentQrSize + 'px';
+        qrImg.style.height = currentQrSize + 'px';
+    }
+    if (qrWrapper) {
+        qrWrapper.style.width = currentQrSize + 'px';
+    }
+
+    // Apply Bank sizes
+    if (bankCard) {
+        bankCard.style.fontSize = currentBankSize + 'px';
+    }
+
+    // Update size indicators
+    const qrBadge = document.getElementById('prevQrSizeBadge');
+    if (qrBadge) qrBadge.innerText = currentQrSize + 'px';
+    const formQrBadge = document.getElementById('formQrSizeDisplay');
+    if (formQrBadge) formQrBadge.innerText = currentQrSize + 'px';
+    const formSlider = document.getElementById('formQrSizeSlider');
+    if (formSlider) formSlider.value = currentQrSize;
+
+    const bankBadge = document.getElementById('prevBankSizeBadge');
+    if (bankBadge) bankBadge.innerText = currentBankSize + 'px';
+
+    // Sync Hidden Form Inputs
+    const inQrSz = document.getElementById('invQrSize');
+    if (inQrSz) inQrSz.value = currentQrSize;
+    const inQrPos = document.getElementById('invQrPosition');
+    if (inQrPos) inQrPos.value = currentQrPos;
+    const inBankSz = document.getElementById('invBankInfoSize');
+    if (inBankSz) inBankSz.value = currentBankSize;
+    const inBankPos = document.getElementById('invBankInfoPosition');
+    if (inBankPos) inBankPos.value = currentBankPos;
+    const inQrOffX = document.getElementById('invQrOffsetX');
+    if (inQrOffX) inQrOffX.value = currentQrOffsetX;
+    const inQrOffY = document.getElementById('invQrOffsetY');
+    if (inQrOffY) inQrOffY.value = currentQrOffsetY;
+    const inBankOffX = document.getElementById('invBankOffsetX');
+    if (inBankOffX) inBankOffX.value = currentBankOffsetX;
+    const inBankOffY = document.getElementById('invBankOffsetY');
+    if (inBankOffY) inBankOffY.value = currentBankOffsetY;
+
+    // Sync Form layout buttons in Step 4
+    updateFormLayoutButtons();
+
+    // Reset styles on wrappers
+    qrWrapper.style.display = 'inline-block';
+    bankWrapper.style.display = 'block';
+
+    // DOM Re-arrangement based on currentQrPos and currentBankPos
+    container.innerHTML = '';
+    container.style.marginTop = '8px';
+    container.style.marginBottom = '14px';
+    container.style.position = 'relative';
+
+    const colWidth = Math.max(currentQrSize + 16, 170) + 'px';
+
+    if (currentQrPos === 'left') {
+        if (currentBankPos === 'below_qr') {
+            container.style.display = 'grid';
+            container.style.gridTemplateColumns = `${colWidth} 1fr`;
+            container.style.gap = '16px';
+            container.style.alignItems = 'start';
+
+            const leftCol = document.createElement('div');
+            leftCol.id = 'prevLeftCol';
+            qrWrapper.style.marginBottom = '8px';
+            bankWrapper.style.width = '100%';
+            leftCol.appendChild(qrWrapper);
+            leftCol.appendChild(bankWrapper);
+
+            const rightCol = document.createElement('div');
+            rightCol.style.display = 'flex';
+            rightCol.style.justifyContent = 'flex-end';
+            rightCol.appendChild(totalsWrapper);
+
+            container.appendChild(leftCol);
+            container.appendChild(rightCol);
+        } else if (currentBankPos === 'beside_qr') {
+            container.style.display = 'grid';
+            container.style.gridTemplateColumns = '1fr 250px';
+            container.style.gap = '14px';
+            container.style.alignItems = 'start';
+
+            const leftCol = document.createElement('div');
+            leftCol.style.display = 'flex';
+            leftCol.style.gap = '10px';
+            leftCol.style.alignItems = 'flex-start';
+            qrWrapper.style.marginBottom = '0';
+            bankWrapper.style.flex = '1';
+            leftCol.appendChild(qrWrapper);
+            leftCol.appendChild(bankWrapper);
+
+            const rightCol = document.createElement('div');
+            rightCol.style.display = 'flex';
+            rightCol.style.justifyContent = 'flex-end';
+            rightCol.appendChild(totalsWrapper);
+
+            container.appendChild(leftCol);
+            container.appendChild(rightCol);
+        } else { // bottom_full
+            container.style.display = 'block';
+
+            const topRow = document.createElement('div');
+            topRow.style.display = 'grid';
+            topRow.style.gridTemplateColumns = `${colWidth} 1fr`;
+            topRow.style.gap = '16px';
+            topRow.style.alignItems = 'start';
+            topRow.style.marginBottom = '10px';
+
+            const leftCol = document.createElement('div');
+            qrWrapper.style.marginBottom = '0';
+            leftCol.appendChild(qrWrapper);
+
+            const rightCol = document.createElement('div');
+            rightCol.style.display = 'flex';
+            rightCol.style.justifyContent = 'flex-end';
+            rightCol.appendChild(totalsWrapper);
+
+            topRow.appendChild(leftCol);
+            topRow.appendChild(rightCol);
+            container.appendChild(topRow);
+
+            bankWrapper.style.width = '100%';
+            container.appendChild(bankWrapper);
+        }
+    } else if (currentQrPos === 'right') {
+        if (currentBankPos === 'below_qr') {
+            container.style.display = 'grid';
+            container.style.gridTemplateColumns = `1fr ${colWidth}`;
+            container.style.gap = '16px';
+            container.style.alignItems = 'start';
+
+            const leftCol = document.createElement('div');
+            leftCol.appendChild(totalsWrapper);
+
+            const rightCol = document.createElement('div');
+            rightCol.id = 'prevRightCol';
+            qrWrapper.style.marginBottom = '8px';
+            bankWrapper.style.width = '100%';
+            rightCol.appendChild(qrWrapper);
+            rightCol.appendChild(bankWrapper);
+
+            container.appendChild(leftCol);
+            container.appendChild(rightCol);
+        } else if (currentBankPos === 'beside_qr') {
+            container.style.display = 'grid';
+            container.style.gridTemplateColumns = '250px 1fr';
+            container.style.gap = '14px';
+            container.style.alignItems = 'start';
+
+            const leftCol = document.createElement('div');
+            leftCol.appendChild(totalsWrapper);
+
+            const rightCol = document.createElement('div');
+            rightCol.style.display = 'flex';
+            rightCol.style.gap = '10px';
+            rightCol.style.alignItems = 'flex-start';
+            bankWrapper.style.flex = '1';
+            qrWrapper.style.marginBottom = '0';
+            rightCol.appendChild(bankWrapper);
+            rightCol.appendChild(qrWrapper);
+
+            container.appendChild(leftCol);
+            container.appendChild(rightCol);
+        } else { // bottom_full
+            container.style.display = 'block';
+
+            const topRow = document.createElement('div');
+            topRow.style.display = 'grid';
+            topRow.style.gridTemplateColumns = `1fr ${colWidth}`;
+            topRow.style.gap = '16px';
+            topRow.style.alignItems = 'start';
+            topRow.style.marginBottom = '10px';
+
+            const leftCol = document.createElement('div');
+            leftCol.appendChild(totalsWrapper);
+
+            const rightCol = document.createElement('div');
+            rightCol.style.display = 'flex';
+            rightCol.style.justifyContent = 'flex-end';
+            qrWrapper.style.marginBottom = '0';
+            rightCol.appendChild(qrWrapper);
+
+            topRow.appendChild(leftCol);
+            topRow.appendChild(rightCol);
+            container.appendChild(topRow);
+
+            bankWrapper.style.width = '100%';
+            container.appendChild(bankWrapper);
+        }
+    } else { // bottom
+        container.style.display = 'block';
+
+        const topRow = document.createElement('div');
+        topRow.style.display = 'flex';
+        topRow.style.justifyContent = 'flex-end';
+        topRow.style.marginBottom = '12px';
+        topRow.appendChild(totalsWrapper);
+        container.appendChild(topRow);
+
+        const bottomRow = document.createElement('div');
+        if (currentBankPos === 'beside_qr') {
+            bottomRow.style.display = 'flex';
+            bottomRow.style.gap = '14px';
+            bottomRow.style.alignItems = 'start';
+            qrWrapper.style.marginBottom = '0';
+            bankWrapper.style.flex = '1';
+            bottomRow.appendChild(qrWrapper);
+            bottomRow.appendChild(bankWrapper);
+        } else {
+            bottomRow.style.display = 'block';
+            qrWrapper.style.marginBottom = '8px';
+            bankWrapper.style.width = '100%';
+            bottomRow.appendChild(qrWrapper);
+            bottomRow.appendChild(bankWrapper);
+        }
+        container.appendChild(bottomRow);
+    }
+}
+
+function updateFormLayoutButtons() {
+    ['left', 'right', 'bottom'].forEach(p => {
+        const btn = document.getElementById('btnQrPos' + p.charAt(0).toUpperCase() + p.slice(1));
+        if (btn) {
+            if (currentQrPos === p) {
+                btn.style.background = '#2563EB';
+                btn.style.borderColor = '#2563EB';
+                btn.style.color = '#FFFFFF';
+            } else {
+                btn.style.background = '#FFFFFF';
+                btn.style.borderColor = '#CBD5E1';
+                btn.style.color = '#334155';
+            }
+        }
+    });
+
+    const mapPos = { 'below_qr': 'Below', 'beside_qr': 'Beside', 'bottom_full': 'Bottom' };
+    Object.keys(mapPos).forEach(k => {
+        const btn = document.getElementById('btnBankPos' + mapPos[k]);
+        if (btn) {
+            if (currentBankPos === k) {
+                btn.style.background = '#2563EB';
+                btn.style.borderColor = '#2563EB';
+                btn.style.color = '#FFFFFF';
+            } else {
+                btn.style.background = '#FFFFFF';
+                btn.style.borderColor = '#CBD5E1';
+                btn.style.color = '#334155';
+            }
+        }
+    });
+
+    const mapSz = { '7.5': 'Compact', '8.5': 'Std', '10': 'Large' };
+    Object.keys(mapSz).forEach(k => {
+        const btn = document.getElementById('btnBankSize' + mapSz[k]);
+        if (btn) {
+            if (String(currentBankSize) === k) {
+                btn.style.background = '#2563EB';
+                btn.style.borderColor = '#2563EB';
+                btn.style.color = '#FFFFFF';
+            } else {
+                btn.style.background = '#FFFFFF';
+                btn.style.borderColor = '#CBD5E1';
+                btn.style.color = '#334155';
+            }
+        }
+    });
+}
+
+function setQrPosition(pos, e) {
+    if (e) e.stopPropagation();
+    currentQrPos = pos;
+    renderInvoiceLayout();
+    debouncedSaveLayout();
+}
+
+function adjustQrSize(delta, e) {
+    if (e) e.stopPropagation();
+    currentQrSize = Math.max(90, Math.min(250, currentQrSize + delta));
+    renderInvoiceLayout();
+    debouncedSaveLayout();
+}
+
+function onFormQrSizeChange(val) {
+    currentQrSize = parseInt(val) || 180;
+    renderInvoiceLayout();
+    debouncedSaveLayout();
+}
+
+function setBankPosition(pos, e) {
+    if (e) e.stopPropagation();
+    currentBankPos = pos;
+    renderInvoiceLayout();
+    debouncedSaveLayout();
+}
+
+function adjustBankSize(delta, e) {
+    if (e) e.stopPropagation();
+    currentBankSize = Math.max(7, Math.min(12, Math.round((currentBankSize + delta) * 2) / 2));
+    renderInvoiceLayout();
+    debouncedSaveLayout();
+}
+
+function setBankSize(val) {
+    currentBankSize = parseFloat(val) || 8.5;
+    renderInvoiceLayout();
+    debouncedSaveLayout();
+}
+
+function resetInvoiceLayout() {
+    currentQrSize = 180;
+    currentQrPos = 'left';
+    currentBankSize = 8.5;
+    currentBankPos = 'below_qr';
+    currentQrOffsetX = 0;
+    currentQrOffsetY = 0;
+    currentBankOffsetX = 0;
+    currentBankOffsetY = 0;
+    renderInvoiceLayout();
+    debouncedSaveLayout();
+    showLayoutSavedToast('Reset to default');
+}
+
+function debouncedSaveLayout() {
+    clearTimeout(layoutSaveTimeout);
+    layoutSaveTimeout = setTimeout(saveLayoutAjax, 400);
+}
+
+function saveLayoutAjax() {
+    fetch('/api/settings/invoice/layout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            qr_size: currentQrSize,
+            qr_position: currentQrPos,
+            bank_info_size: String(currentBankSize),
+            bank_info_position: currentBankPos,
+            qr_offset_x: currentQrOffsetX,
+            qr_offset_y: currentQrOffsetY,
+            bank_offset_x: currentBankOffsetX,
+            bank_offset_y: currentBankOffsetY
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            showLayoutSavedToast('Layout saved');
+        }
+    })
+    .catch(err => console.error('Auto-save error:', err));
+}
+
+function showLayoutSavedToast(msg) {
+    const badge = document.getElementById('prevLayoutSavedBadge');
+    if (!badge) return;
+    badge.innerText = '✓ ' + (msg || 'Layout Saved');
+    badge.style.display = 'inline-flex';
+    setTimeout(() => {
+        badge.style.display = 'none';
+    }, 2200);
+}
+
+// Initialize mouse interactions directly on preview elements
+function initDirectPreviewInteractions() {
+    // 1. QR Corner Resize Handle (Drag to adjust size)
+    const qrHandle = document.getElementById('prevQrCornerHandle');
+    if (qrHandle) {
+        qrHandle.addEventListener('mousedown', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const startX = e.clientX;
+            const startY = e.clientY;
+            const startSize = currentQrSize;
+            const qrWrapper = document.getElementById('prevMockQrWrapper');
+            if (qrWrapper) qrWrapper.classList.add('is-active');
+
+            function onMouseMove(ev) {
+                const delta = (ev.clientX - startX) + (ev.clientY - startY);
+                currentQrSize = Math.max(90, Math.min(250, startSize + Math.round(delta * 0.75)));
+                renderInvoiceLayout();
+            }
+
+            function onMouseUp() {
+                window.removeEventListener('mousemove', onMouseMove);
+                window.removeEventListener('mouseup', onMouseUp);
+                if (qrWrapper) qrWrapper.classList.remove('is-active');
+                debouncedSaveLayout();
+            }
+
+            window.addEventListener('mousemove', onMouseMove);
+            window.addEventListener('mouseup', onMouseUp);
+        });
+    }
+
+    // 2. Bank Corner Resize Handle (Drag to adjust text size)
+    const bankHandle = document.getElementById('prevBankCornerHandle');
+    if (bankHandle) {
+        bankHandle.addEventListener('mousedown', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const startX = e.clientX;
+            const startSize = currentBankSize;
+            const bankWrapper = document.getElementById('prevMockBankWrapper');
+            if (bankWrapper) bankWrapper.classList.add('is-active');
+
+            function onMouseMove(ev) {
+                const delta = (ev.clientX - startX) / 18;
+                currentBankSize = Math.max(7, Math.min(12, Math.round((startSize + delta) * 2) / 2));
+                renderInvoiceLayout();
+            }
+
+            function onMouseUp() {
+                window.removeEventListener('mousemove', onMouseMove);
+                window.removeEventListener('mouseup', onMouseUp);
+                if (bankWrapper) bankWrapper.classList.remove('is-active');
+                debouncedSaveLayout();
+            }
+
+            window.addEventListener('mousemove', onMouseMove);
+            window.addEventListener('mouseup', onMouseUp);
+        });
+    }
+
+    // 3. QR Card Drag to Move
+    const qrDragHandles = document.querySelectorAll('.qr-drag-handle, #prevMockQrCard');
+    qrDragHandles.forEach(el => {
+        el.addEventListener('mousedown', function(e) {
+            if (e.target.closest('button') || e.target.closest('.prev-corner-handle')) return;
+            const startX = e.clientX;
+            const startY = e.clientY;
+            let hasMoved = false;
+            const qrWrapper = document.getElementById('prevMockQrWrapper');
+            const container = document.getElementById('prevBottomSection');
+            if (!container || !qrWrapper) return;
+
+            function onMouseMove(ev) {
+                const dx = ev.clientX - startX;
+                const dy = ev.clientY - startY;
+                if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+                    hasMoved = true;
+                    qrWrapper.classList.add('is-active');
+                    qrWrapper.style.transform = `translate(${dx}px, ${dy}px) scale(1.02)`;
+                    qrWrapper.style.opacity = '0.75';
+                    qrWrapper.style.zIndex = '100';
+                }
+            }
+
+            function onMouseUp(ev) {
+                window.removeEventListener('mousemove', onMouseMove);
+                window.removeEventListener('mouseup', onMouseUp);
+                qrWrapper.style.transform = '';
+                qrWrapper.style.opacity = '';
+                qrWrapper.style.zIndex = '';
+                qrWrapper.classList.remove('is-active');
+
+                if (hasMoved) {
+                    const rect = container.getBoundingClientRect();
+                    const relX = ev.clientX - rect.left;
+                    const relY = ev.clientY - rect.top;
+
+                    if (relY > rect.height * 0.75 && rect.height > 100) {
+                        currentQrPos = 'bottom';
+                    } else if (relX > rect.width * 0.5) {
+                        currentQrPos = 'right';
+                    } else {
+                        currentQrPos = 'left';
+                    }
+                    renderInvoiceLayout();
+                    debouncedSaveLayout();
+                }
+            }
+
+            window.addEventListener('mousemove', onMouseMove);
+            window.addEventListener('mouseup', onMouseUp);
+        });
+    });
+
+    // 4. Bank Info Drag to Move
+    const bankDragHandles = document.querySelectorAll('.bank-drag-handle, #prevMockBankCard');
+    bankDragHandles.forEach(el => {
+        el.addEventListener('mousedown', function(e) {
+            if (e.target.closest('button') || e.target.closest('.prev-corner-handle')) return;
+            const startX = e.clientX;
+            const startY = e.clientY;
+            let hasMoved = false;
+            const bankWrapper = document.getElementById('prevMockBankWrapper');
+            const container = document.getElementById('prevBottomSection');
+            if (!container || !bankWrapper) return;
+
+            function onMouseMove(ev) {
+                const dx = ev.clientX - startX;
+                const dy = ev.clientY - startY;
+                if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+                    hasMoved = true;
+                    bankWrapper.classList.add('is-active');
+                    bankWrapper.style.transform = `translate(${dx}px, ${dy}px) scale(1.02)`;
+                    bankWrapper.style.opacity = '0.75';
+                    bankWrapper.style.zIndex = '100';
+                }
+            }
+
+            function onMouseUp(ev) {
+                window.removeEventListener('mousemove', onMouseMove);
+                window.removeEventListener('mouseup', onMouseUp);
+                bankWrapper.style.transform = '';
+                bankWrapper.style.opacity = '';
+                bankWrapper.style.zIndex = '';
+                bankWrapper.classList.remove('is-active');
+
+                if (hasMoved) {
+                    const rect = container.getBoundingClientRect();
+                    const relX = ev.clientX - rect.left;
+                    const relY = ev.clientY - rect.top;
+
+                    if (relY > rect.height * 0.75) {
+                        currentBankPos = 'bottom_full';
+                    } else if (relX > currentQrSize + 20) {
+                        currentBankPos = 'beside_qr';
+                    } else {
+                        currentBankPos = 'below_qr';
+                    }
+                    renderInvoiceLayout();
+                    debouncedSaveLayout();
+                }
+            }
+
+            window.addEventListener('mousemove', onMouseMove);
+            window.addEventListener('mouseup', onMouseUp);
+        });
+    });
+}
+
+/* ==========================================================================
+   Pricing & Currency Tab Functions & inFlow Desktop Grid Editor
+   ========================================================================== */
+function updateLiveExchangeCalc() {
+    const rateInput = document.getElementById('khrExchangeRateInput');
+    const usdInput = document.getElementById('testUsdInput');
+    const out = document.getElementById('testKhrOutput');
+    if (!rateInput || !usdInput || !out) return;
+    const rate = parseFloat(rateInput.value) || 0;
+    const usd = parseFloat(usdInput.value) || 0;
+    const total = Math.round(rate * usd);
+    out.innerText = total.toLocaleString() + ' ៛';
+}
+
+function openAddSchemeModal() {
+    const modal = document.getElementById('addPricingSchemeModal');
+    if (modal) modal.style.display = 'flex';
+}
+
+function closeAddSchemeModal() {
+    const modal = document.getElementById('addPricingSchemeModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function openEditSchemeModal(id, name, curr) {
+    document.getElementById('editSchemeId').value = id;
+    document.getElementById('editSchemeName').value = name;
+    document.getElementById('editSchemeCurrency').value = curr || 'US Dollar ($)';
+    const modal = document.getElementById('editPricingSchemeModal');
+    if (modal) modal.style.display = 'flex';
+}
+
+function closeEditSchemeModal() {
+    const modal = document.getElementById('editPricingSchemeModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function submitEditScheme(e) {
+    e.preventDefault();
+    const id = document.getElementById('editSchemeId').value;
+    const name = document.getElementById('editSchemeName').value.trim();
+    const curr = document.getElementById('editSchemeCurrency').value.trim();
+    if (!name) return;
+
+    fetch(`/settings/pricing-schemes/${id}/update`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name, currency: curr })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            closeEditSchemeModal();
+            const nameEl = document.getElementById(`scheme-name-text-${id}`);
+            const currEl = document.getElementById(`scheme-curr-text-${id}`);
+            if (nameEl) nameEl.innerText = name;
+            if (currEl) currEl.innerText = curr;
+            showMiniStatus('Pricing scheme updated successfully.');
+        } else {
+            alert(data.message || 'Error updating scheme');
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        alert('Network error while saving scheme.');
+    });
+}
+
+function toggleSchemeActive(id) {
+    fetch(`/settings/pricing-schemes/${id}/toggle-active`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            window.location.reload();
+        } else {
+            alert(data.message || 'Cannot change scheme status.');
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        alert('Network error toggling scheme.');
+    });
+}
+
+function setSchemeAsDefault(id) {
+    if (!confirm('Make this the default pricing scheme for all new sales orders and products?')) return;
+    fetch(`/settings/pricing-schemes/${id}/set-default`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            window.location.reload();
+        } else {
+            alert(data.message || 'Error updating default scheme.');
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        alert('Network error updating default scheme.');
+    });
+}
+
+function deleteScheme(id, name) {
+    if (!confirm(`Are you sure you want to delete or deactivate pricing scheme "${name}"?`)) return;
+    fetch(`/settings/pricing-schemes/${id}/delete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            window.location.reload();
+        } else {
+            alert(data.message || 'Cannot delete scheme.');
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        alert('Network error deleting scheme.');
+    });
+}
+
+function showMiniStatus(msg) {
+    const el = document.getElementById('schemeActionStatus');
+    if (el) {
+        el.innerText = msg;
+        setTimeout(() => { el.innerText = ''; }, 3000);
+    }
+}
+
+// inFlow Windows Desktop Grid Editor
+let currentPricingModalSchemes = [];
+let deletedPricingSchemeIds = [];
+let selectedPricingRowElem = null;
+
+function openPricingSchemeModal() {
+    const modal = document.getElementById('pricingSchemeModalOverlay');
+    if (!modal) return;
+    modal.style.display = 'flex';
+    deletedPricingSchemeIds = [];
+    selectedPricingRowElem = null;
+    hidePricingContextMenu();
+    const showAll = document.getElementById('chkShowAllPricing')?.checked || false;
+    loadPricingSchemesModal(showAll);
+}
+
+function closePricingSchemeModal() {
+    const modal = document.getElementById('pricingSchemeModalOverlay');
+    if (modal) modal.style.display = 'none';
+    hidePricingContextMenu();
+}
+
+function loadPricingSchemesModal(showAll) {
+    const tbody = document.getElementById('pricingSchemeModalTbody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 12px; color: #64748B;">Loading...</td></tr>';
+
+    fetch(`/api/pricing-schemes?all=${showAll ? '1' : '0'}`)
+        .then(res => res.json())
+        .then(data => {
+            if (data.success && data.schemes) {
+                currentPricingModalSchemes = data.schemes;
+                renderPricingSchemeRows(data.schemes);
+            } else {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: red;">Failed to load pricing schemes</td></tr>';
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: red;">Network error</td></tr>';
+        });
+}
+
+function renderPricingSchemeRows(schemes) {
+    const tbody = document.getElementById('pricingSchemeModalTbody');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+
+    schemes.forEach((s, idx) => {
+        const row = createPricingRowElement(s, idx === 0);
+        tbody.appendChild(row);
+    });
+
+    const asteriskRow = createPricingAsteriskRow();
+    tbody.appendChild(asteriskRow);
+}
+
+function createPricingRowElement(s, isFirstSelected) {
+    const tr = document.createElement('tr');
+    tr.className = 'inflow-grid-row' + (isFirstSelected ? ' inflow-row-selected' : '');
+    tr.setAttribute('data-id', s.id || '');
+    tr.setAttribute('data-active', s.is_active ? '1' : '0');
+    if (isFirstSelected) selectedPricingRowElem = tr;
+
+    tr.onclick = function(e) {
+        if (e.target.tagName !== 'SELECT' && e.target.tagName !== 'BUTTON') {
+            selectPricingRow(tr);
+        }
+    };
+    tr.oncontextmenu = function(e) {
+        e.preventDefault();
+        selectPricingRow(tr);
+        openPricingContextMenu(e);
+    };
+
+    const tdSel = document.createElement('td');
+    tdSel.className = 'inflow-row-sel';
+    tdSel.style.cursor = 'pointer';
+    tdSel.innerText = isFirstSelected ? '▶' : '';
+
+    const tdName = document.createElement('td');
+    tdName.style.padding = '1px 4px';
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'inflow-grid-input scheme-name-input';
+    nameInput.value = s.name || '';
+    nameInput.style.cssText = 'width: 100%; text-align: left; border: 1px solid transparent; background: transparent; outline: none; font-size: 11.5px; padding: 2px 4px;';
+    nameInput.onfocus = function() {
+        selectPricingRow(tr);
+        nameInput.style.borderColor = '#0078D7';
+        nameInput.style.background = '#FFFFFF';
+        nameInput.style.color = '#000000';
+    };
+    nameInput.onblur = function() {
+        nameInput.style.borderColor = 'transparent';
+        if (tr.classList.contains('inflow-row-selected')) {
+            nameInput.style.background = 'transparent';
+            nameInput.style.color = '#FFFFFF';
+        } else {
+            nameInput.style.background = 'transparent';
+            nameInput.style.color = '#000000';
+        }
+    };
+    tdName.appendChild(nameInput);
+
+    const tdCurr = document.createElement('td');
+    tdCurr.style.padding = '1px 4px';
+    const currSelect = document.createElement('select');
+    currSelect.className = 'inflow-combo scheme-curr-select';
+    currSelect.style.cssText = 'width: 100%; height: 21px; font-size: 11.5px; padding: 1px 2px;';
+
+    const currencies = [
+        'US Dollar ($)',
+        'Cambodian Riel (KHR)',
+        'Euro (€)',
+        'British Pound (£)',
+        'Thai Baht (฿)'
+    ];
+    currencies.forEach(curr => {
+        const opt = document.createElement('option');
+        opt.value = curr;
+        opt.innerText = curr;
+        if ((s.currency || 'US Dollar ($)').trim() === curr) {
+            opt.selected = true;
+        }
+        currSelect.appendChild(opt);
+    });
+    tdCurr.appendChild(currSelect);
+
+    const tdAct = document.createElement('td');
+    tdAct.style.textAlign = 'center';
+    tdAct.style.padding = '0';
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.title = 'Delete Scheme';
+    delBtn.innerHTML = '&times;';
+    delBtn.style.cssText = 'border: none; background: transparent; color: #94A3B8; font-size: 15px; cursor: pointer; padding: 0 4px; line-height: 1;';
+    delBtn.onmouseover = function() { delBtn.style.color = '#DC2626'; };
+    delBtn.onmouseout = function() { delBtn.style.color = '#94A3B8'; };
+    delBtn.onclick = function(e) {
+        e.stopPropagation();
+        selectPricingRow(tr);
+        deleteSelectedPricingRow();
+    };
+    tdAct.appendChild(delBtn);
+
+    tr.appendChild(tdSel);
+    tr.appendChild(tdName);
+    tr.appendChild(tdCurr);
+    tr.appendChild(tdAct);
+
+    return tr;
+}
+
+function createPricingAsteriskRow() {
+    const tr = document.createElement('tr');
+    tr.className = 'inflow-grid-row';
+    tr.id = 'pricingAsteriskRow';
+
+    const tdSel = document.createElement('td');
+    tdSel.className = 'inflow-row-sel';
+    tdSel.innerText = '*';
+
+    const tdName = document.createElement('td');
+    tdName.style.padding = '1px 4px';
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.placeholder = 'Type to add pricing scheme...';
+    nameInput.className = 'inflow-grid-input';
+    nameInput.style.cssText = 'width: 100%; text-align: left; border: 1px dashed #CBD5E1; background: #FAFAFA; outline: none; font-size: 11.5px; padding: 2px 4px;';
+    
+    const tdCurr = document.createElement('td');
+    tdCurr.style.padding = '1px 4px';
+    const currSelect = document.createElement('select');
+    currSelect.className = 'inflow-combo';
+    currSelect.style.cssText = 'width: 100%; height: 21px; font-size: 11.5px; padding: 1px 2px;';
+    const opt = document.createElement('option');
+    opt.value = 'US Dollar ($)';
+    opt.innerText = 'US Dollar ($)';
+    currSelect.appendChild(opt);
+    tdCurr.appendChild(currSelect);
+
+    nameInput.oninput = function() {
+        if (nameInput.value.trim().length > 0) {
+            const newName = nameInput.value;
+            const newCurr = currSelect.value;
+            const tbody = document.getElementById('pricingSchemeModalTbody');
+
+            tr.remove();
+            const realRow = createPricingRowElement({ id: null, name: newName, currency: newCurr, is_active: true }, false);
+            tbody.appendChild(realRow);
+
+            const newAsterisk = createPricingAsteriskRow();
+            tbody.appendChild(newAsterisk);
+
+            const realInput = realRow.querySelector('.scheme-name-input');
+            if (realInput) {
+                realInput.focus();
+                realInput.setSelectionRange(newName.length, newName.length);
+            }
+        }
+    };
+    tdName.appendChild(nameInput);
+
+    const tdAct = document.createElement('td');
+
+    tr.appendChild(tdSel);
+    tr.appendChild(tdName);
+    tr.appendChild(tdCurr);
+    tr.appendChild(tdAct);
+
+    return tr;
+}
+
+function selectPricingRow(tr) {
+    document.querySelectorAll('#pricingSchemeModalTbody tr.inflow-grid-row').forEach(r => {
+        r.classList.remove('inflow-row-selected');
+        const arrow = r.querySelector('.inflow-row-sel');
+        if (arrow && arrow.innerText === '▶') arrow.innerText = '';
+        const input = r.querySelector('.scheme-name-input');
+        if (input && document.activeElement !== input) {
+            input.style.color = '#000000';
+            input.style.background = 'transparent';
+        }
+    });
+    tr.classList.add('inflow-row-selected');
+    const arrow = tr.querySelector('.inflow-row-sel');
+    if (arrow && arrow.innerText !== '*') arrow.innerText = '▶';
+    const input = tr.querySelector('.scheme-name-input');
+    if (input && document.activeElement !== input) {
+        input.style.color = '#FFFFFF';
+    }
+    selectedPricingRowElem = tr;
+}
+
+function deleteSelectedPricingRow() {
+    if (!selectedPricingRowElem) return;
+    if (selectedPricingRowElem.id === 'pricingAsteriskRow') return;
+
+    const nameInput = selectedPricingRowElem.querySelector('.scheme-name-input');
+    const name = nameInput ? nameInput.value.trim() : 'this scheme';
+    if (!confirm(`Are you sure you want to delete / remove pricing scheme "${name}"?`)) {
+        hidePricingContextMenu();
+        return;
+    }
+
+    const sId = selectedPricingRowElem.getAttribute('data-id');
+    if (sId) {
+        deletedPricingSchemeIds.push(parseInt(sId));
+    }
+
+    const nextRow = selectedPricingRowElem.nextElementSibling || selectedPricingRowElem.previousElementSibling;
+    selectedPricingRowElem.remove();
+    hidePricingContextMenu();
+
+    if (nextRow && nextRow.id !== 'pricingAsteriskRow') {
+        selectPricingRow(nextRow);
+    } else {
+        const first = document.querySelector('#pricingSchemeModalTbody tr.inflow-grid-row:not(#pricingAsteriskRow)');
+        if (first) selectPricingRow(first);
+        else selectedPricingRowElem = null;
+    }
+}
+
+function insertNewPricingRow() {
+    hidePricingContextMenu();
+    const tbody = document.getElementById('pricingSchemeModalTbody');
+    const asteriskRow = document.getElementById('pricingAsteriskRow');
+    const newRow = createPricingRowElement({ id: null, name: '', currency: 'US Dollar ($)', is_active: true }, false);
+    if (selectedPricingRowElem && selectedPricingRowElem !== asteriskRow) {
+        tbody.insertBefore(newRow, selectedPricingRowElem);
+    } else if (asteriskRow) {
+        tbody.insertBefore(newRow, asteriskRow);
+    } else {
+        tbody.appendChild(newRow);
+    }
+    selectPricingRow(newRow);
+    const inp = newRow.querySelector('.scheme-name-input');
+    if (inp) inp.focus();
+}
+
+function moveSelectedPricingRow(direction) {
+    hidePricingContextMenu();
+    if (!selectedPricingRowElem || selectedPricingRowElem.id === 'pricingAsteriskRow') return;
+    const tbody = document.getElementById('pricingSchemeModalTbody');
+    if (direction === -1) {
+        const prev = selectedPricingRowElem.previousElementSibling;
+        if (prev) {
+            tbody.insertBefore(selectedPricingRowElem, prev);
+            selectPricingRow(selectedPricingRowElem);
+        }
+    } else if (direction === 1) {
+        const next = selectedPricingRowElem.nextElementSibling;
+        if (next && next.id !== 'pricingAsteriskRow') {
+            tbody.insertBefore(next, selectedPricingRowElem);
+            selectPricingRow(selectedPricingRowElem);
+        }
+    }
+}
+
+function openPricingContextMenu(e) {
+    const menu = document.getElementById('pricingRowContextMenu');
+    if (!menu) return;
+    menu.style.display = 'block';
+    menu.style.left = e.clientX + 'px';
+    menu.style.top = e.clientY + 'px';
+}
+
+function hidePricingContextMenu() {
+    const menu = document.getElementById('pricingRowContextMenu');
+    if (menu) menu.style.display = 'none';
+}
+
+document.addEventListener('click', function(e) {
+    if (!e.target.closest('#pricingRowContextMenu')) {
+        hidePricingContextMenu();
+    }
+});
+
+function savePricingSchemesModal() {
+    const rows = document.querySelectorAll('#pricingSchemeModalTbody tr.inflow-grid-row:not(#pricingAsteriskRow)');
+    const schemesToSave = [];
+
+    rows.forEach(r => {
+        const nameInput = r.querySelector('.scheme-name-input');
+        const currSelect = r.querySelector('.scheme-curr-select');
+        const name = nameInput ? nameInput.value.trim() : '';
+        const currency = currSelect ? currSelect.value.trim() : 'US Dollar ($)';
+        const idAttr = r.getAttribute('data-id');
+        const id = idAttr ? parseInt(idAttr) : null;
+
+        if (name) {
+            schemesToSave.push({
+                id: id,
+                name: name,
+                currency: currency,
+                is_active: true
+            });
+        }
+    });
+
+    const statusEl = document.getElementById('pricingModalStatusMsg');
+    if (statusEl) statusEl.innerText = 'Saving...';
+
+    fetch('/api/pricing-schemes/batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            schemes: schemesToSave,
+            deleted_ids: deletedPricingSchemeIds
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            closePricingSchemeModal();
+            window.location.reload();
+        } else {
+            alert('Error saving pricing schemes: ' + (data.message || 'Unknown error'));
+            if (statusEl) statusEl.innerText = '';
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        alert('Network error while saving pricing schemes.');
+        if (statusEl) statusEl.innerText = '';
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    if (typeof updateLivePreview === 'function') updateLivePreview();
+    if (typeof updateInvoicePreview === 'function') updateInvoicePreview();
+    if (typeof initDirectPreviewInteractions === 'function') initDirectPreviewInteractions();
+    if (typeof updateLiveExchangeCalc === 'function') updateLiveExchangeCalc();
 
     // Check tab from query param and activate
     const urlParams = new URLSearchParams(window.location.search);

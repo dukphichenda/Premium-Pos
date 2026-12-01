@@ -5964,12 +5964,18 @@ function executeAnimatedOrderNavigation(targetUrl, clickedEl, skipHistoryPush) {
     // Blazing-fast SPA partial canvas fetch (0 screen reload, ~20ms load time)
     const currentReqId = ++window._soActiveNavRequestId;
     const fetchUrl = finalUrl + (finalUrl.includes('?') ? '&' : '?') + 'partial=canvas';
+    const fetchHeaders = {
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-Inflow-Partial': 'canvas'
+    };
+    const existingCustBodyForCache = document.getElementById('customerDropdownBody');
+    if (existingCustBodyForCache && existingCustBodyForCache.children.length > 0) {
+        const cbVal = (existingCustBodyForCache.getAttribute('data-loaded-branch') || '').trim();
+        fetchHeaders['X-Inflow-Cust-Branch'] = cbVal ? cbVal : 'main';
+    }
 
     fetch(fetchUrl, {
-        headers: {
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-Inflow-Partial': 'canvas'
-        }
+        headers: fetchHeaders
     })
     .then(res => {
         if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -6053,6 +6059,11 @@ function executeAnimatedOrderNavigation(targetUrl, clickedEl, skipHistoryPush) {
             isNewOrder = false;
             isCopiedDraft = false;
             document.title = pageTitle;
+
+            // Guarantee sidebar active highlight always matches the actually loaded order
+            document.querySelectorAll('.so-sidebar-card, .inflow-drawer-row, .inflow-expanded-row').forEach(r => r.classList.remove('active'));
+            const syncedCard = document.querySelector(`.so-sidebar-card[data-order-id="${window.currentActiveOrderId}"]`);
+            if (syncedCard) syncedCard.classList.add('active');
 
             // Update modal badges & headers
             const cpOrderNum = document.getElementById('completePayOrderNum');

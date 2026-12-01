@@ -339,6 +339,9 @@ def chart_data():
             JOIN sales_orders so ON sol.sales_order_id = so.id
             LEFT JOIN products p ON sol.product_id = p.id
             LEFT JOIN product_prices pp_bc ON pp_bc.product_id = p.id AND pp_bc.pricing_scheme_id = {branch_cost_scheme_id}
+            WHERE so.status != 'CANCELLED'
+              {branch_filter}
+              AND so.order_date >= CURRENT_DATE - INTERVAL '12 months'
             GROUP BY sol.sales_order_id
         )
         SELECT 
@@ -357,7 +360,7 @@ def chart_data():
           AND so.order_date >= CURRENT_DATE - INTERVAL '12 months'
         GROUP BY date_trunc('month', so.order_date), TO_CHAR(so.order_date, 'Mon YYYY')
         ORDER BY month_date ASC
-    """, params)
+    """, params + params)
 
     # 2. Stock Value by Category
     category_distribution = query_all("""

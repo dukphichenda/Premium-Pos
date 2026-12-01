@@ -1578,9 +1578,26 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
     }
 
-    fetch('/api/dashboard/charts?branch=' + encodeURIComponent('{{ branch_scope }}'))
-        .then(res => res.json())
-        .then(data => {
+    let isPageUnloading = false;
+    const chartsAbortCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const markUnloading = () => {
+        isPageUnloading = true;
+        if (chartsAbortCtrl) {
+            try { chartsAbortCtrl.abort(); } catch (e) {}
+        }
+    };
+    window.addEventListener('beforeunload', markUnloading);
+    window.addEventListener('pagehide', markUnloading);
+
+    function loadDashboardCharts(attempt) {
+        const fetchOpts = { credentials: 'same-origin' };
+        if (chartsAbortCtrl) fetchOpts.signal = chartsAbortCtrl.signal;
+        fetch('/api/dashboard/charts?branch=' + encodeURIComponent('{{ branch_scope }}'), fetchOpts)
+            .then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
+            .then(data => {
             if (!data) return;
 
             const catColors = [
@@ -1871,7 +1888,18 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
         })
-        .catch(err => console.error("Error loading dashboard charts:", err));
+        .catch(err => {
+            if (isPageUnloading || (err && err.name === 'AbortError')) return;
+            if (attempt < 1) {
+                setTimeout(() => {
+                    if (!isPageUnloading) loadDashboardCharts(attempt + 1);
+                }, 1500);
+                return;
+            }
+            console.warn("Dashboard charts unavailable:", err && err.message ? err.message : err);
+        });
+    }
+    loadDashboardCharts(0);
 
     // Initialize inFlow Homepage Tab
     if (window.initInflowTabs) {
