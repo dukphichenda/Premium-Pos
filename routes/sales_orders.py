@@ -2972,6 +2972,80 @@ def save_order(id=0):
 
     data = request.get_json(silent=True) or request.form
 
+    # STRICT LOCK: Completed/Paid bills cannot be edited except Delivery Person assignment until reopened!
+    if not is_new and is_already_completed:
+        if not _check_order_branch_access(order):
+            if request.is_json:
+                return jsonify({'success': False, 'error': 'Access denied: Order belongs to another branch.'}), 403
+            flash("Access denied: Order belongs to another branch.", "error")
+            return redirect(url_for('sales_orders.list_orders'))
+
+        delivery_man = (order.get('delivery_man') or '')
+        if 'delivery_man' in data:
+            delivery_man = str(data.get('delivery_man') or '').strip()
+            if delivery_man.lower() in ('none', '-- none (unassigned) --', 'null', ''):
+                delivery_man = ''
+        delivery_helper = (order.get('delivery_helper') or '')
+        if 'delivery_helper' in data:
+            delivery_helper = str(data.get('delivery_helper') or '').strip()
+            if delivery_helper.lower() in ('none', '-- none --', 'null', ''):
+                delivery_helper = ''
+        delivery_fee_khr = float(order.get('delivery_fee_khr') or 0.0)
+        if 'delivery_fee_khr' in data:
+            try:
+                delivery_fee_khr = float(data.get('delivery_fee_khr') or 0)
+            except (ValueError, TypeError):
+                delivery_fee_khr = float(order.get('delivery_fee_khr') or 0.0)
+        delivery_notes = (order.get('delivery_notes') or '')
+        if 'delivery_notes' in data:
+            delivery_notes = str(data.get('delivery_notes') or '').strip()
+
+        delivery_changed = (
+            (delivery_man or '') != (order.get('delivery_man') or '') or
+            (delivery_helper or '') != (order.get('delivery_helper') or '') or
+            abs(delivery_fee_khr - float(order.get('delivery_fee_khr') or 0.0)) > 0.001 or
+            (delivery_notes or '') != (order.get('delivery_notes') or '')
+        )
+
+        if delivery_changed:
+            with get_db_cursor(commit=True) as cur:
+                for dm_field in [delivery_man, delivery_helper]:
+                    if dm_field and dm_field.upper() not in ('ALL', 'ALL DELIVERY PERSONS', 'ALL ACTIVE'):
+                        names = [p.strip() for p in dm_field.split(',') if p.strip()] if ',' in dm_field else [dm_field]
+                        for dm_name in names:
+                            if dm_name and dm_name.upper() not in ('ALL', 'ALL DELIVERY PERSONS'):
+                                cur.execute("""
+                                    INSERT INTO delivery_men (name, is_active)
+                                    VALUES (%s, TRUE)
+                                    ON CONFLICT (name) DO UPDATE SET is_active = TRUE;
+                                """, (dm_name,))
+                cur.execute("""
+                    UPDATE sales_orders
+                    SET delivery_man = %s,
+                        delivery_helper = %s,
+                        delivery_fee_khr = %s,
+                        delivery_notes = %s,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = %s
+                """, (delivery_man or None, delivery_helper or None, delivery_fee_khr, delivery_notes or None, id))
+
+        date_filter = request.form.get('date_filter') or request.args.get('date_filter') or session.get('so_date_filter') or 'All'
+        status_filter = request.form.get('status_filter') or request.args.get('status_filter') or session.get('so_status_filter') or 'Paid'
+        branch_param = request.form.get('branch') or request.args.get('branch') or session.get('so_branch_filter') or (str(order.get('branch_id')) if order.get('branch_id') else 'main')
+        redirect_url = url_for('sales_orders.detail_order', id=id, branch=branch_param, date_filter=date_filter, status_filter=status_filter)
+
+        msg = (
+            f"Delivery assignment updated for completed order {order['order_number']}. Re-open order to edit other details."
+            if delivery_changed
+            else f"Order {order['order_number']} is completed and locked. Only delivery person assignment can be edited unless reopened."
+        )
+        if request.is_json:
+            if delivery_changed:
+                return jsonify({'success': True, 'locked': True, 'message': msg, 'order_id': id, 'order_number': order['order_number'], 'redirect_url': redirect_url})
+            return jsonify({'success': False, 'locked': True, 'error': msg, 'message': msg}), 403
+        flash(msg, "info" if delivery_changed else "warning")
+        return redirect(redirect_url)
+
     try:
         customer_id = int(data.get('customer_id') or (order['customer_id'] if order else 0) or 0) or None
         location_id = int(data.get('location_id') or (order['location_id'] if order else 0) or 0) or None
@@ -3566,6 +3640,15 @@ def complete_pay(id):
         flash("Access denied: Order belongs to another branch.", "error")
         return redirect(url_for('sales_orders.list_orders'))
 
+    st_val = str(order.get('status') or '').strip().upper()
+    pay_val = str(order.get('payment_status') or '').strip().upper()
+    if (st_val in ('PAID', 'FULLY SHIPPED', 'INVOICED')) or (st_val not in ('CANCELLED', 'QUOTE') and pay_val == 'PAID'):
+        msg = f"Order {order['order_number']} is already completed and locked. Please click 'Re-open Order' first."
+        if request.is_json:
+            return jsonify({'success': False, 'error': msg, 'message': msg}), 403
+        flash(msg, "warning")
+        return redirect(url_for('sales_orders.detail_order', id=id))
+
     data = request.get_json(silent=True) or request.form or {}
     payment_method = (data.get('payment_method') or order.get('payment_method') or 'ABA Bank').strip()
     custom_completed_by = (data.get('completed_by') or '').strip()
@@ -3755,6 +3838,15 @@ def cancel_order_direct(id):
         flash("Access denied: Order belongs to another branch.", "error")
         return redirect(url_for('sales_orders.list_orders'))
 
+    st_val = str(order.get('status') or '').strip().upper()
+    pay_val = str(order.get('payment_status') or '').strip().upper()
+    if (st_val in ('PAID', 'FULLY SHIPPED', 'INVOICED')) or (st_val not in ('CANCELLED', 'QUOTE') and pay_val == 'PAID'):
+        msg = f"Completed order {order['order_number']} is locked. Please click 'Re-open Order' before cancelling."
+        if request.is_json:
+            return jsonify({'success': False, 'error': msg, 'message': msg}), 403
+        flash(msg, "warning")
+        return redirect(url_for('sales_orders.detail_order', id=id))
+
     with get_db_cursor(commit=True) as cur:
         # If order was OPEN (unpaid/not shipped), release the reserved stock
         if (order.get('status') or '').upper() == 'OPEN':
@@ -3826,6 +3918,15 @@ def delete_order(id):
             return jsonify({'error': 'Access denied: Order belongs to another branch.'}), 403
         flash("Access denied: Order belongs to another branch.", "error")
         return redirect(url_for('sales_orders.list_orders', view='table'))
+
+    st_val = str(order.get('status') or '').strip().upper()
+    pay_val = str(order.get('payment_status') or '').strip().upper()
+    if (st_val in ('PAID', 'FULLY SHIPPED', 'INVOICED')) or (st_val not in ('CANCELLED', 'QUOTE') and pay_val == 'PAID'):
+        msg = f"Completed order {order['order_number']} is locked. Please click 'Re-open Order' before deleting."
+        if request.is_json:
+            return jsonify({'success': False, 'error': msg, 'message': msg}), 403
+        flash(msg, "warning")
+        return redirect(url_for('sales_orders.detail_order', id=id))
 
     order_number = order['order_number']
     customer_id = order['customer_id']
@@ -4719,10 +4820,13 @@ def update_sales_shipping(id):
         "cod_amount = %s"
     ]
     sql_params = [carrier, province, package_count, delivery_notes, cod_amount]
-    if customer_address:
+    st_val = str(order.get('status') or '').strip().upper()
+    pay_val = str(order.get('payment_status') or '').strip().upper()
+    is_completed = (st_val in ('PAID', 'FULLY SHIPPED', 'INVOICED')) or (st_val not in ('CANCELLED', 'QUOTE') and pay_val == 'PAID')
+    if customer_address and not is_completed:
         set_clauses.append("customer_address = %s")
         sql_params.append(customer_address)
-    if customer_phone:
+    if customer_phone and not is_completed:
         set_clauses.append("customer_phone = %s")
         sql_params.append(customer_phone)
     set_clauses.append("updated_at = CURRENT_TIMESTAMP")

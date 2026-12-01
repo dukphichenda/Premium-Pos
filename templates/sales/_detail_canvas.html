@@ -796,6 +796,32 @@
             gap: 4px !important;
             margin-bottom: 5px !important;
         }
+        .so-pay-tile-locked {
+            pointer-events: none !important;
+            opacity: 0.7 !important;
+            cursor: not-allowed !important;
+            user-select: none !important;
+        }
+        .so-field-locked {
+            background: #F8FAFC !important;
+            color: #475569 !important;
+            cursor: not-allowed !important;
+        }
+        .so-completed-lock-banner {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 10px !important;
+            flex-wrap: wrap !important;
+            background: #FFFBEB !important;
+            border: 1px solid #FDE68A !important;
+            color: #92400E !important;
+            border-radius: 10px !important;
+            padding: 7px 12px !important;
+            margin-bottom: 10px !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+        }
         .so-pay-tile {
             background: #FFFFFF !important;
             border: 1px solid #E2E8F0 !important;
@@ -4299,12 +4325,12 @@
                     </div>
 
                     <!-- Screen 3: Product Search & Add Bar (Click opens Screen 6) -->
-                    <div class="so-mobile-search-add-bar">
-                        <div class="so-mobile-search-input-wrap" onclick="openMobileAddProductModal()">
+                    <div class="so-mobile-search-add-bar" {% if is_paid %}style="display:none !important;"{% endif %}>
+                        <div class="so-mobile-search-input-wrap" {% if not is_paid %}onclick="openMobileAddProductModal()"{% endif %}>
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                            <input type="text" placeholder="Search product, barcode, SKU..." readonly onclick="openMobileAddProductModal()">
+                            <input type="text" placeholder="Search product, barcode, SKU..." readonly {% if not is_paid %}onclick="openMobileAddProductModal()"{% else %}disabled{% endif %}>
                         </div>
-                        <button type="button" class="so-mobile-add-btn-green" onclick="openMobileAddProductModal()" title="Add Product">+</button>
+                        <button type="button" class="so-mobile-add-btn-green" {% if not is_paid %}onclick="openMobileAddProductModal()"{% else %}disabled{% endif %} title="Add Product">+</button>
                     </div>
 
                     <!-- Screen 3: Items Heading -->
@@ -4331,6 +4357,17 @@
                 </div>
 
                 <!-- ================= Main Split Section ================= -->
+                {% if is_paid %}
+                <div class="so-completed-lock-banner" id="soCompletedLockBanner">
+                    <div style="display: flex; align-items: center; gap: 7px;">
+                        <span style="font-size: 14px;">🔒</span>
+                        <span><strong>Bill Completed &amp; Locked</strong> — Only <strong>Delivery Person</strong> assignment can be updated. Click <strong>Re-open Order</strong> to edit this bill.</span>
+                    </div>
+                    <button type="button" onclick="openReopenPromptModal()" style="background: #F59E0B; color: #FFFFFF; border: none; border-radius: 6px; padding: 4px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                        🔓 Re-open Order
+                    </button>
+                </div>
+                {% endif %}
                 <div class="so-modern-main-split">
                     <!-- Left Column: Top Cards + Items Card + Bottom Cards (Pricing & Remarks) -->
                     <div class="so-main-left">
@@ -4412,7 +4449,7 @@
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <button type="button" onclick="openQuickAddCustomerModal()" title="Add New Customer" class="so-btn-square-blue" style="background: #059669 !important; border-color: #059669 !important;">
+                                                <button type="button" {% if not is_paid %}onclick="openQuickAddCustomerModal()"{% else %}disabled{% endif %} title="{% if is_paid %}Locked — Re-open order to change customer{% else %}Add New Customer{% endif %}" class="so-btn-square-blue" style="background: #059669 !important; border-color: #059669 !important;{% if is_paid %} opacity: 0.4 !important; cursor: not-allowed !important;{% endif %}">
                                                     +
                                                 </button>
                                             </div>
@@ -4428,7 +4465,7 @@
                                                     <circle cx="12" cy="7" r="4"></circle>
                                                 </svg>
                                             </span>
-                                            <input type="text" name="contact" id="contactInput" class="so-clean-input so-input-with-icon" value="{{ order.customer_contact or '' }}" placeholder="Contact person..." {% if is_paid %}readonly{% endif %} oninput="typeof markDirty === 'function' && markDirty();">
+                                            <input type="text" name="contact" id="contactInput" class="so-clean-input so-input-with-icon {% if is_paid %}so-field-locked{% endif %}" value="{{ order.customer_contact or '' }}" placeholder="Contact person..." {% if is_paid %}readonly disabled{% else %}oninput="typeof markDirty === 'function' && markDirty();"{% endif %}>
                                         </div>
                                     </div>
 
@@ -4440,7 +4477,7 @@
                                                     <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
                                                 </svg>
                                             </span>
-                                            <input type="text" name="phone" id="phoneInput" class="so-clean-input so-input-with-icon" value="{{ order.customer_phone or '' }}" placeholder="Customer phone..." {% if is_paid %}readonly{% endif %}>
+                                            <input type="text" name="phone" id="phoneInput" class="so-clean-input so-input-with-icon {% if is_paid %}so-field-locked{% endif %}" value="{{ order.customer_phone or '' }}" placeholder="Customer phone..." {% if is_paid %}readonly disabled{% endif %}>
                                         </div>
                                     </div>
 
@@ -4453,7 +4490,7 @@
                                                     <circle cx="12" cy="10" r="3"></circle>
                                                 </svg>
                                             </span>
-                                            <textarea name="address" id="addressInput" class="so-clean-input so-input-with-icon" rows="2" style="padding-top: 8px; min-height: 52px; resize: none;" placeholder="Customer address..." {% if is_paid %}readonly{% endif %} oninput="typeof syncMobileAddressPreview === 'function' && syncMobileAddressPreview(); markDirty();">{{ order.customer_address or '' }}</textarea>
+                                            <textarea name="address" id="addressInput" class="so-clean-input so-input-with-icon {% if is_paid %}so-field-locked{% endif %}" rows="2" style="padding-top: 8px; min-height: 52px; resize: none;" placeholder="Customer address..." {% if is_paid %}readonly disabled{% else %}oninput="typeof syncMobileAddressPreview === 'function' && syncMobileAddressPreview(); markDirty();"{% endif %}>{{ order.customer_address or '' }}</textarea>
                                         </div>
                                     </div>
                                 </div>
@@ -4540,6 +4577,7 @@
                                                     <circle cx="18.5" cy="18.5" r="2.5"></circle>
                                                 </svg>
                                                 <span>Delivery By (Courier / Rider)</span>
+                                                {% if is_paid %}<span style="font-size: 9.5px; font-weight: 700; color: #059669; background: #ECFDF5; border: 1px solid #A7F3D0; padding: 0 6px; border-radius: 10px; margin-left: 4px;">Editable</span>{% endif %}
                                             </div>
                                             <div class="so-logistics-control" style="position: relative;">
                                                 <div style="display: flex; gap: 8px; align-items: center; width: 100%;">
@@ -4615,7 +4653,7 @@
                                             <input type="number" step="100" min="0" name="delivery_fee_khr" id="deliveryFeeKhrInput" 
                                                    class="so-clean-input" style="width: 70px; height: 28px; font-size: 12px; font-weight: 700; color: #0F172A; text-align: center; border-radius: 6px;" 
                                                    value="{{ ((order.delivery_fee_khr if 'delivery_fee_khr' in order else 0) or 0) | int }}" 
-                                                   oninput="onDeliveryFeeInputChange(this.value)" onchange="markDirty(); persistDeliveryLogisticsIfCompleted();">
+                                                   oninput="onDeliveryFeeInputChange(this.value)" onchange="if (!isOrderPaid()) markDirty(); persistDeliveryLogisticsIfCompleted();">
                                             <div style="display: flex; flex-wrap: wrap; gap: 5px; align-items: center;" id="khrFeeChips">
                                                 {% for fee in [1000, 1500, 2000, 3000, 4000] %}
                                                 <button type="button" class="khr-chip-btn so-fee-chip {% if ((order.delivery_fee_khr if 'delivery_fee_khr' in order else 0) or 0)|int == fee %}active{% endif %}" data-fee="{{ fee }}" onclick="setDeliveryFeeKhr({{ fee }})" style="font-size: 11px; padding: 2px 7px; height: 26px; border-radius: 6px;">
@@ -4657,9 +4695,9 @@
                                 <div class="so-items-header-right" style="display: flex; align-items: center; gap: 8px;">
                                     <div class="so-top-item-search" style="position: relative;">
                                         <span class="so-top-search-icon" style="position: absolute; left: 10px; top: 7px; color: #64748B; font-size: 12px;">🔍</span>
-                                        <input type="text" id="topItemSearchInput" class="so-clean-input" placeholder="Scan barcode or search SKU/name..." oninput="handleTopProductSearch(this.value)" autocomplete="off" style="padding-left: 30px; width: 240px; height: 32px; font-size: 12px;">
+                                        <input type="text" id="topItemSearchInput" class="so-clean-input {% if is_paid %}so-field-locked{% endif %}" placeholder="{% if is_paid %}Locked — Re-open order to edit items{% else %}Scan barcode or search SKU/name...{% endif %}" {% if not is_paid %}oninput="handleTopProductSearch(this.value)"{% else %}readonly disabled{% endif %} autocomplete="off" style="padding-left: 30px; width: 240px; height: 32px; font-size: 12px;{% if is_paid %} opacity: 0.55; cursor: not-allowed;{% endif %}">
                                     </div>
-                                    <button type="button" class="so-btn-add-product" onclick="handleAddProductBtn()" title="Add new product row" style="background: #0F172A !important; color: #FFFFFF !important; font-weight: 600; font-size: 12px; height: 32px; padding: 0 12px; border-radius: 6px; border: none; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                                    <button type="button" class="so-btn-add-product" {% if not is_paid %}onclick="handleAddProductBtn()"{% else %}disabled{% endif %} title="{% if is_paid %}Locked — Re-open order to add products{% else %}Add new product row{% endif %}" style="background: #0F172A !important; color: #FFFFFF !important; font-weight: 600; font-size: 12px; height: 32px; padding: 0 12px; border-radius: 6px; border: none; cursor: {% if is_paid %}not-allowed{% else %}pointer{% endif %}; display: flex; align-items: center; gap: 5px;{% if is_paid %} opacity: 0.4 !important;{% endif %}">
                                         <span>+</span> Add Product
                                     </button>
                                 </div>
@@ -4722,9 +4760,8 @@
                                                 <input type="hidden" name="lines[{{ loop.index0 }}][combine_option_id]" class="line-combine-option-id" value="{{ l.combine_option_id or '' }}">
                                                 <div class="so-item-info-wrap">
                                                     <textarea rows="1" class="inflow-field-input grid-item-input so-item-input" 
-                                                              placeholder="Type item name/code..." style="border: none; background: transparent; width: 100%; font-weight: 700; color: #0F172A; font-size: 13px; padding: 2px 0; line-height: 1.35; resize: none; overflow: hidden; font-family: inherit; display: block; box-sizing: border-box;"
-                                                              onclick="openItemDropdown(this)" onfocus="openItemDropdown(this)" oninput="filterItemDropdown(this.value, this)"
-                                                              onkeydown="handleItemDropdownKey(event, this)" {% if is_paid %}readonly{% endif %}>{{ l.product_sku }} {{ l.product_name }}</textarea>
+                                                              placeholder="Type item name/code..." style="border: none; background: transparent; width: 100%; font-weight: 700; color: #0F172A; font-size: 13px; padding: 2px 0; line-height: 1.35; resize: none; overflow: hidden; font-family: inherit; display: block; box-sizing: border-box;{% if is_paid %} cursor: default;{% endif %}"
+                                                              {% if not is_paid %}onclick="openItemDropdown(this)" onfocus="openItemDropdown(this)" oninput="filterItemDropdown(this.value, this)" onkeydown="handleItemDropdownKey(event, this)"{% else %}readonly{% endif %}>{{ l.product_sku }} {{ l.product_name }}</textarea>
                                                     <input type="text" name="lines[{{ loop.index0 }}][description]" value="{{ l.description or '' }}" 
                                                            class="inflow-field-input grid-desc-input so-item-sub-desc" placeholder="Description..." 
                                                            style="border: none; background: transparent; width: 100%; color: #475569; font-size: 11.5px; padding: 1px 0; font-family: inherit;"
@@ -4866,15 +4903,15 @@
                 </div>
 
                 <!-- Screen 3: Outline Add Product Button (below items) -->
-                <div class="so-mobile-add-product-outline-btn-wrap" id="mobileAddProductOutlineWrap" {% if lines|length == 0 %}style="display:none;"{% endif %}>
-                    <button type="button" class="so-mobile-add-product-outline-btn" onclick="openMobileAddProductModal()">+ Add Product</button>
+                <div class="so-mobile-add-product-outline-btn-wrap" id="mobileAddProductOutlineWrap" {% if lines|length == 0 or is_paid %}style="display:none;"{% endif %}>
+                    <button type="button" class="so-mobile-add-product-outline-btn" {% if not is_paid %}onclick="openMobileAddProductModal()"{% else %}disabled{% endif %}>+ Add Product</button>
                 </div>
             
                             </div>
 
                             <!-- Mobile Add Row Action Bar -->
-                            <div class="so-mobile-add-row-bar" id="soMobileAddRowBar">
-                                <button type="button" class="so-mobile-add-row-btn" onclick="addNewBlankLine()" title="Add new row">
+                            <div class="so-mobile-add-row-bar" id="soMobileAddRowBar" {% if is_paid %}style="display:none !important;"{% endif %}>
+                                <button type="button" class="so-mobile-add-row-btn" {% if not is_paid %}onclick="addNewBlankLine()"{% else %}disabled{% endif %} title="Add new row">
                                     <span>+</span> Add Row
                                 </button>
                             </div>
@@ -5064,10 +5101,10 @@
                             <!-- Table Footer Bar (+ Add Row, 🗑 Remove Empty) -->
                             <div class="so-table-footer-bar" style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-top: 1px solid #E2E8F0; background: #FFFFFF;">
                                 <div style="display: flex; gap: 8px; align-items: center;">
-                                    <button type="button" class="so-footer-btn" onclick="{% if not is_paid %}addNewBlankLine(){% endif %}" title="Add new item row (+)" {% if is_paid %}disabled{% endif %} style="display: flex; align-items: center; gap: 4px; padding: 5px 12px; background: #ECFDF5; border: 1px solid #A7F3D0; color: #059669; font-weight: 700; font-size: 12px; border-radius: 6px; cursor: pointer;">
+                                    <button type="button" class="so-footer-btn" onclick="{% if not is_paid %}addNewBlankLine(){% endif %}" title="{% if is_paid %}Locked — Re-open order to add rows{% else %}Add new item row (+){% endif %}" {% if is_paid %}disabled{% endif %} style="display: flex; align-items: center; gap: 4px; padding: 5px 12px; background: #ECFDF5; border: 1px solid #A7F3D0; color: #059669; font-weight: 700; font-size: 12px; border-radius: 6px; cursor: {% if is_paid %}not-allowed{% else %}pointer{% endif %};{% if is_paid %} opacity: 0.45;{% endif %}">
                                         <span style="font-size: 14px; font-weight: 800;">+</span> Add Row
                                     </button>
-                                    <button type="button" class="so-footer-btn" onclick="{% if not is_paid %}removeEmptyLines(){% endif %}" title="Remove empty rows" {% if is_paid %}disabled{% endif %} style="display: flex; align-items: center; gap: 4px; padding: 5px 12px; background: #F8FAFC; border: 1px solid #E2E8F0; color: #64748B; font-weight: 600; font-size: 12px; border-radius: 6px; cursor: pointer;">
+                                    <button type="button" class="so-footer-btn" onclick="{% if not is_paid %}removeEmptyLines(){% endif %}" title="{% if is_paid %}Locked — Re-open order to edit rows{% else %}Remove empty rows{% endif %}" {% if is_paid %}disabled{% endif %} style="display: flex; align-items: center; gap: 4px; padding: 5px 12px; background: #F8FAFC; border: 1px solid #E2E8F0; color: #64748B; font-weight: 600; font-size: 12px; border-radius: 6px; cursor: {% if is_paid %}not-allowed{% else %}pointer{% endif %};{% if is_paid %} opacity: 0.45;{% endif %}">
                                         <span style="font-size: 12px;">🗑</span> Remove Empty
                                     </button>
                                 </div>
@@ -5113,10 +5150,14 @@
                                         </svg>
                                         <span style="font-weight: 700; font-size: 12.5px; color: #334155;">Remarks / Internal Notes</span>
                                     </div>
-                                    <span style="font-size: 10.5px; color: #94A3B8; font-style: italic;">(Always editable & deletable)</span>
+                                    {% if is_paid %}
+                                    <span style="font-size: 10.5px; color: #B45309; font-weight: 600;">🔒 Locked (Re-open to edit)</span>
+                                    {% else %}
+                                    <span style="font-size: 10.5px; color: #94A3B8; font-style: italic;">(Editable)</span>
+                                    {% endif %}
                                 </div>
                                 <div style="position: relative; margin-top: 8px;">
-                                    <textarea name="notes" id="orderNotesInput" class="so-clean-input" maxlength="500" style="width: 100%; min-height: 64px; resize: vertical; font-size: 12.5px; padding: 8px 10px;" placeholder="Enter remarks or internal notes here..." oninput="markDirty(); updateRemarksCharCount(this)">{{ order.notes or '' }}</textarea>
+                                    <textarea name="notes" id="orderNotesInput" class="so-clean-input {% if is_paid %}so-field-locked{% endif %}" maxlength="500" style="width: 100%; min-height: 64px; resize: {% if is_paid %}none{% else %}vertical{% endif %}; font-size: 12.5px; padding: 8px 10px;" placeholder="Enter remarks or internal notes here..." {% if is_paid %}readonly disabled{% else %}oninput="markDirty(); updateRemarksCharCount(this)"{% endif %}>{{ order.notes or '' }}</textarea>
                                     <div style="text-align: right; font-size: 10px; color: #94A3B8; margin-top: 2px;">
                                         <span id="notesCharCount">{{ (order.notes or '')|length }}</span>/500
                                     </div>
@@ -5153,7 +5194,7 @@
                                         <div id="elemWrapDate" style="display: flex; align-items: center; gap: 6px;">
                                             <div class="gs-datepicker-wrapper so-datepicker-wrap" style="position: relative; display: flex; align-items: center;">
                                                 <span style="font-size: 13px; margin-right: 4px;">📅</span>
-                                                <input type="text" name="order_date" id="orderDateInput" class="so-clean-input gs-datepicker-input" style="width: 105px; padding: 2px 4px; cursor: pointer; font-size: 12px; font-weight: 600; color: #334155; border: none; background: transparent;" value="{{ order.order_date | format_inflow_date }}" data-original-date="{% if not is_new and not is_copied_draft %}{{ order.order_date | format_inflow_date }}{% endif %}" onchange="handleBillDateChange(this)" onclick="(window.GoogleSheetDatePicker ? window.GoogleSheetDatePicker.open(this) : (window.parent && window.parent.GoogleSheetDatePicker && window.parent.GoogleSheetDatePicker.open(this))); event.stopPropagation();" ondblclick="(window.GoogleSheetDatePicker ? window.GoogleSheetDatePicker.open(this) : (window.parent && window.parent.GoogleSheetDatePicker && window.parent.GoogleSheetDatePicker.open(this))); event.stopPropagation();">
+                                                <input type="text" name="order_date" id="orderDateInput" class="so-clean-input gs-datepicker-input {% if is_paid %}so-field-locked{% endif %}" style="width: 105px; padding: 2px 4px; cursor: {% if is_paid %}not-allowed{% else %}pointer{% endif %}; font-size: 12px; font-weight: 600; color: #334155; border: none; background: transparent;" value="{{ order.order_date | format_inflow_date }}" data-original-date="{% if not is_new and not is_copied_draft %}{{ order.order_date | format_inflow_date }}{% endif %}" {% if is_paid %}readonly disabled title="Locked — Re-open order to change date"{% else %}onchange="handleBillDateChange(this)" onclick="(window.GoogleSheetDatePicker ? window.GoogleSheetDatePicker.open(this) : (window.parent && window.parent.GoogleSheetDatePicker && window.parent.GoogleSheetDatePicker.open(this))); event.stopPropagation();" ondblclick="(window.GoogleSheetDatePicker ? window.GoogleSheetDatePicker.open(this) : (window.parent && window.parent.GoogleSheetDatePicker && window.parent.GoogleSheetDatePicker.open(this))); event.stopPropagation();"{% endif %}>
                                             </div>
                                         </div>
                                     </div>
@@ -5299,7 +5340,7 @@
                                 </div>
                                 <div class="so-pay-tiles-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 4px;">
                                     <!-- ABA Bank -->
-                                    <div class="so-pay-tile {% if (order_payment_method or 'ABA Bank')|upper in ('ABA', 'ABA BANK', 'ABA PAY') %}active{% endif %}" data-method="ABA Bank" onclick="selectSoPayTile(this, 'ABA Bank')" style="padding: 2px 6px; min-height: 28px; height: 30px;">
+                                    <div class="so-pay-tile {% if (order_payment_method or 'ABA Bank')|upper in ('ABA', 'ABA BANK', 'ABA PAY') %}active{% endif %}{% if is_paid %} so-pay-tile-locked{% endif %}" data-method="ABA Bank" {% if not is_paid %}onclick="selectSoPayTile(this, 'ABA Bank')"{% endif %} style="padding: 2px 6px; min-height: 28px; height: 30px;">
                                         <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
                                             <span class="so-tile-name" style="font-weight: 700; font-size: 10px; color: #0F172A;">ABA Bank</span>
                                             <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #059669;"></span>
@@ -5307,7 +5348,7 @@
                                         <div class="so-tile-sub" style="font-size: 7.5px; color: #64748B; margin-top: 0; line-height: 1;">ABA Pay / QR</div>
                                     </div>
                                     <!-- Cash -->
-                                    <div class="so-pay-tile {% if order_payment_method and order_payment_method|upper in ('CASH', 'សាច់ប្រាក់') %}active{% endif %}" data-method="Cash" onclick="selectSoPayTile(this, 'Cash')" style="padding: 2px 6px; min-height: 28px; height: 30px;">
+                                    <div class="so-pay-tile {% if order_payment_method and order_payment_method|upper in ('CASH', 'សាច់ប្រាក់') %}active{% endif %}{% if is_paid %} so-pay-tile-locked{% endif %}" data-method="Cash" {% if not is_paid %}onclick="selectSoPayTile(this, 'Cash')"{% endif %} style="padding: 2px 6px; min-height: 28px; height: 30px;">
                                         <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
                                             <span class="so-tile-name" style="font-weight: 700; font-size: 10px; color: #0F172A;">Cash</span>
                                             <span style="font-size: 10px;">💵</span>
@@ -5315,7 +5356,7 @@
                                         <div class="so-tile-sub" style="font-size: 7.5px; color: #64748B; margin-top: 0; line-height: 1;">សាច់ប្រាក់</div>
                                     </div>
                                     <!-- ACLEDA -->
-                                    <div class="so-pay-tile {% if order_payment_method|upper in ('ACLEDA', 'ACLEDA BANK', 'ACELEDA') %}active{% endif %}" data-method="ACLEDA" onclick="selectSoPayTile(this, 'ACLEDA')" style="padding: 2px 6px; min-height: 28px; height: 30px;">
+                                    <div class="so-pay-tile {% if order_payment_method|upper in ('ACLEDA', 'ACLEDA BANK', 'ACELEDA') %}active{% endif %}{% if is_paid %} so-pay-tile-locked{% endif %}" data-method="ACLEDA" {% if not is_paid %}onclick="selectSoPayTile(this, 'ACLEDA')"{% endif %} style="padding: 2px 6px; min-height: 28px; height: 30px;">
                                         <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
                                             <span class="so-tile-name" style="font-weight: 700; font-size: 10px; color: #0F172A;">ACLEDA</span>
                                             <span style="font-size: 10px;">📱</span>
@@ -5323,7 +5364,7 @@
                                         <div class="so-tile-sub" style="font-size: 7.5px; color: #64748B; margin-top: 0; line-height: 1;">ToanChet</div>
                                     </div>
                                     <!-- KB PRASAC -->
-                                    <div class="so-pay-tile {% if order_payment_method|upper in ('KB PRASAC', 'KB PRASAC BANK', 'PRASAC', 'KB') %}active{% endif %}" data-method="KB PRASAC" onclick="selectSoPayTile(this, 'KB PRASAC')" style="padding: 2px 6px; min-height: 28px; height: 30px;">
+                                    <div class="so-pay-tile {% if order_payment_method|upper in ('KB PRASAC', 'KB PRASAC BANK', 'PRASAC', 'KB') %}active{% endif %}{% if is_paid %} so-pay-tile-locked{% endif %}" data-method="KB PRASAC" {% if not is_paid %}onclick="selectSoPayTile(this, 'KB PRASAC')"{% endif %} style="padding: 2px 6px; min-height: 28px; height: 30px;">
                                         <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
                                             <span class="so-tile-name" style="font-weight: 700; font-size: 10px; color: #0F172A;">KB PRASAC</span>
                                             <span style="font-size: 10px;">💳</span>
@@ -5332,7 +5373,7 @@
                                     </div>
                                 </div>
                                 <!-- Wide Other Payment Button Above Actions -->
-                                <button type="button" class="so-pay-tile so-pay-tile-wide {% if order_payment_method and order_payment_method|upper not in ('CASH', 'សាច់ប្រាក់', 'ABA', 'ABA BANK', 'ABA PAY', 'ACLEDA', 'ACLEDA BANK', 'ACELEDA', 'KB PRASAC', 'KB PRASAC BANK', 'PRASAC', 'KB') %}active{% endif %}" data-method="Other Payment" onclick="selectSoPayTile(this, 'Other Payment')" style="width: 100%; padding: 2px 6px; min-height: 22px; height: 22px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; font-size: 10px; font-weight: 500; color: #475569; cursor: pointer; text-align: center; margin-top: 2px;" title="Other Payment (ផ្សេងៗ)">
+                                <button type="button" class="so-pay-tile so-pay-tile-wide {% if order_payment_method and order_payment_method|upper not in ('CASH', 'សាច់ប្រាក់', 'ABA', 'ABA BANK', 'ABA PAY', 'ACLEDA', 'ACLEDA BANK', 'ACELEDA', 'KB PRASAC', 'KB PRASAC BANK', 'PRASAC', 'KB') %}active{% endif %}{% if is_paid %} so-pay-tile-locked{% endif %}" data-method="Other Payment" {% if not is_paid %}onclick="selectSoPayTile(this, 'Other Payment')"{% else %}disabled{% endif %} style="width: 100%; padding: 2px 6px; min-height: 22px; height: 22px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; font-size: 10px; font-weight: 500; color: #475569; cursor: {% if is_paid %}not-allowed{% else %}pointer{% endif %}; text-align: center; margin-top: 2px;" title="Other Payment (ផ្សេងៗ)">
                                     ··· Other Payment (ផ្សេងៗ)
                                 </button>
                             </div>
@@ -5449,7 +5490,7 @@
         <div class="so-sheet-body" style="padding: 14px 18px; display: flex; flex-direction: column; gap: 12px;">
             <div>
                 <label style="font-size: 11.5px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Store / Branch</label>
-                <select id="mobileSettingsBranchSelect" class="so-sheet-input">
+                <select id="mobileSettingsBranchSelect" class="so-sheet-input" {% if is_paid %}disabled{% endif %}>
                     <option value="main" {% if not effective_order_branch or effective_order_branch == 'main' %}selected{% endif %}>Main Store (HQ)</option>
                     {% for b in all_branches %}
                     <option value="{{ b.id }}" {% if effective_order_branch == b.id|string %}selected{% endif %}>{{ b.name }} ({{ b.code }})</option>
@@ -5458,7 +5499,7 @@
             </div>
             <div>
                 <label style="font-size: 11.5px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Location</label>
-                <select id="mobileSettingsLocationSelect" class="so-sheet-input">
+                <select id="mobileSettingsLocationSelect" class="so-sheet-input" {% if is_paid %}disabled{% endif %}>
                     <option value="main" selected>Main Warehouse</option>
                 </select>
             </div>
@@ -5820,6 +5861,7 @@
     <!-- Inline Script for Canvas Redesign Actions -->
     <script>
     function selectSoPayTile(tileEl, method) {
+        if (typeof isOrderPaid === 'function' && isOrderPaid()) return;
         document.querySelectorAll('.so-pay-tile').forEach(t => t.classList.remove('active'));
         tileEl.classList.add('active');
         if (typeof selectedPaymentMethod !== 'undefined') {
@@ -5895,6 +5937,7 @@
     }
 
     function handleTopProductSearch(val) {
+        if (typeof isOrderPaid === 'function' && isOrderPaid()) return;
         const newInp = document.getElementById('newItemTextInput');
         if (newInp) {
             newInp.value = val;
@@ -5904,6 +5947,7 @@
     }
 
     function handleAddProductBtn() {
+        if (typeof isOrderPaid === 'function' && isOrderPaid()) return;
         if (typeof addNewBlankLine === 'function') {
             addNewBlankLine();
         }
@@ -6581,6 +6625,7 @@
 
     let currentMobileProductCat = 'All';
     window.openMobileAddProductModal = function() {
+        if (typeof isOrderPaid === 'function' && isOrderPaid()) return;
         const modal = document.getElementById('mobileAddProductModal');
         if (modal) {
             modal.style.display = 'flex';

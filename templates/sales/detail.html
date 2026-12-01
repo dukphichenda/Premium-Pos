@@ -5001,6 +5001,7 @@ function openQtyDropdown(event, btnEl) {
         event.stopPropagation();
         event.preventDefault();
     }
+    if (typeof isOrderPaid === 'function' && isOrderPaid()) return;
     const row = btnEl.closest('tr');
     if (!row) return;
 
@@ -6970,6 +6971,7 @@ function selectCustomerFromRow(row) {
 }
 
 function selectCustomer(id, name, contact, phone, address) {
+    if (typeof isOrderPaid === 'function' && isOrderPaid()) return;
     const cSearch = document.getElementById('customerSearchInput');
     if (cSearch) cSearch.value = name || '';
     const cId = document.getElementById('customerIdHidden');
@@ -7553,6 +7555,7 @@ function updateItemDropdownPreview(pid) {
 }
 
 function openItemDropdown(inputEl) {
+    if (typeof isOrderPaid === 'function' && isOrderPaid()) return;
     if (!inputEl || !inputEl.isConnected) {
         inputEl = (document.activeElement && document.activeElement.classList.contains('grid-item-input')) 
                   ? document.activeElement 
@@ -8306,6 +8309,7 @@ function strNotNone(v) {
 }
 
 function handleBillDateChange(input) {
+    if (typeof isOrderPaid === 'function' && isOrderPaid()) return;
     markDirty();
     // Do not record previous bill date for new orders or copied drafts
     if (typeof isNewOrder !== 'undefined' && isNewOrder) return;
@@ -8348,6 +8352,11 @@ function handleBillDateChange(input) {
 }
 
 function saveSalesOrder() {
+    if (typeof isOrderPaid === 'function' && isOrderPaid()) {
+        persistDeliveryLogisticsIfCompleted(true);
+        isDirty = false;
+        return;
+    }
     if (window.isSavingOrder) {
         console.warn('Order save already in progress, ignoring duplicate submit');
         return;
@@ -9277,13 +9286,13 @@ function selectAllDeliveryMen() {
         selectedDeliveryNames = ['ALL'];
     }
     renderDeliverySelection();
-    markDirty();
+    if (!isOrderPaid()) markDirty();
 }
 
 function selectNoDeliveryMan() {
     selectedDeliveryNames = [];
     renderDeliverySelection();
-    markDirty();
+    if (!isOrderPaid()) markDirty();
     closeDeliveryDropdown();
 }
 
@@ -9299,7 +9308,7 @@ function toggleSingleDeliveryMan(name) {
         }
     }
     renderDeliverySelection();
-    markDirty();
+    if (!isOrderPaid()) markDirty();
 }
 
 function renderDeliverySelection(skipPersist = false) {
@@ -9415,7 +9424,7 @@ function setDeliveryFeeKhr(fee) {
     }
     updateKhrFeeChipsActive(fee);
     updateFeeSplitDisplay();
-    markDirty();
+    if (!isOrderPaid()) markDirty();
     persistDeliveryLogisticsIfCompleted();
 }
 
@@ -9423,7 +9432,7 @@ function onDeliveryFeeInputChange(val) {
     const fee = parseInt(val) || 0;
     updateKhrFeeChipsActive(fee);
     updateFeeSplitDisplay();
-    markDirty();
+    if (!isOrderPaid()) markDirty();
     persistDeliveryLogisticsIfCompleted();
 }
 
@@ -9517,7 +9526,7 @@ function submitNewDeliveryManAjax() {
 
             selectedDeliveryNames = [name];
             renderDeliverySelection();
-            markDirty();
+            if (!isOrderPaid()) markDirty();
             closeNewDeliveryManModal();
         } else {
             if (errBox) {
@@ -9537,7 +9546,23 @@ function submitNewDeliveryManAjax() {
 /* ==========================================================================
    Quick Add Customer & Delivery Logistics Persistence Functions
    ========================================================================== */
-function persistDeliveryLogisticsIfCompleted() {
+function showSoLockedToast(msg, isWarn) {
+    let t = document.getElementById('soLockedToast');
+    if (!t) {
+        t = document.createElement('div');
+        t.id = 'soLockedToast';
+        t.style.cssText = 'position:fixed;bottom:20px;right:24px;z-index:100050;padding:10px 16px;border-radius:8px;font-size:12.5px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.22);display:none;align-items:center;gap:8px;';
+        document.body.appendChild(t);
+    }
+    t.style.background = isWarn ? '#92400E' : '#065F46';
+    t.style.color = '#FFFFFF';
+    t.textContent = msg;
+    t.style.display = 'flex';
+    clearTimeout(window._soLockedToastTimer);
+    window._soLockedToastTimer = setTimeout(() => { t.style.display = 'none'; }, 2800);
+}
+
+function persistDeliveryLogisticsIfCompleted(showLockedNotice) {
     const orderId = getCurrentOrderId();
     if (!orderId || isNewOrder) return;
     const deliveryMan = (document.getElementById('deliveryManInput')?.value || '').trim();
@@ -9554,6 +9579,17 @@ function persistDeliveryLogisticsIfCompleted() {
         })
     })
     .then(r => r.json())
+    .then(res => {
+        if (res && res.success && isOrderPaid()) {
+            isDirty = false;
+            showSoLockedToast(
+                showLockedNotice
+                    ? '✓ Delivery assignment saved. Click "Re-open Order" to edit other bill details.'
+                    : '✓ Delivery person assignment saved',
+                false
+            );
+        }
+    })
     .catch(err => console.error('Error auto-syncing delivery:', err));
 }
 
@@ -9634,6 +9670,7 @@ function checkQuickAddNameDuplicate(val) {
 }
 
 function openQuickAddCustomerModal(presetName) {
+    if (typeof isOrderPaid === 'function' && isOrderPaid()) return;
     const nameIn = document.getElementById('quickAddCustNameInput');
     const contactIn = document.getElementById('quickAddCustContactInput');
     const phoneIn = document.getElementById('quickAddCustPhoneInput');
