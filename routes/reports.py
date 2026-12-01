@@ -166,15 +166,9 @@ REPORT_CATALOG = {
         'items': [
             {
                 'key': 'branch-sales-summary',
-                'title': 'Branch Sales Summary',
-                'description': 'Summary of branch sales by product, total money sold, and Branch Costing sheet calculation.',
+                'title': 'Branch Sales & HQ Earnings',
+                'description': 'Unified summary of branch sales by product, Branch Costing profit, HQ Costing, and HQ Net Earnings.',
                 'icon': '🏬'
-            },
-            {
-                'key': 'hq-branch-earnings',
-                'title': 'HQ Branch Earnings',
-                'description': 'HQ earnings from branch sales: Qty Sold × (Branch Cost - HQ Costing). Restricted to Headquarters only.',
-                'icon': '🏢'
             }
         ]
     }
@@ -539,6 +533,7 @@ def view_report(report_key):
     active_bid = session.get('active_branch_id')
     is_branch_user = bool(user_bid and user_role != 'main_admin')
     is_main_admin = (user_role == 'main_admin') or (not user_role and not user_bid and not active_bid)
+    show_hq_earnings = (not is_branch_user) and (not session.get('is_branch_mode'))
 
     req_branch = request.args.get('branch', '').strip().lower()
 
@@ -554,11 +549,15 @@ def view_report(report_key):
     else:
         branch_scope = 'main'
 
-    # Security guard: HQ Branch Earnings is strictly restricted to Headquarters administrators only
+    # Unified page: redirect legacy hq-branch-earnings links into the single merged branch-sales-summary page
     if report_key == 'hq-branch-earnings':
-        if is_branch_user or session.get('is_branch_mode'):
-            flash("Access denied: HQ Branch Earnings is restricted to Headquarters administrators only.", "warning")
-            return redirect(url_for('reports.view_report', report_key='branch-sales-summary', branch=branch_scope))
+        redir_args = request.args.to_dict(flat=True)
+        redir_args['branch'] = branch_scope
+        return redirect(url_for('reports.view_report', report_key='branch-sales-summary', **redir_args))
+
+    if report_key == 'branch-sales-summary':
+        meta = dict(meta)
+        meta['title'] = 'Branch Sales & HQ Earnings' if show_hq_earnings else 'Branch Sales Summary'
 
     # Filter parameters
     customer_id = request.args.get('customer_id', '').strip()
@@ -2472,6 +2471,7 @@ def view_report(report_key):
                            branch_scope_label=branch_scope_label,
                            all_branches=all_branches,
                            is_branch_user=is_branch_user,
+                           show_hq_earnings=show_hq_earnings,
                            all_pricing_schemes=all_pricing_schemes,
                            costing_scheme_id=costing_scheme_id,
                            active_scheme=active_scheme,
@@ -2528,7 +2528,7 @@ def export_report(report_key):
         branch_scope = req_branch
     elif active_bid:
         branch_scope = str(active_bid)
-    elif report_key == 'branch-sales-summary':
+    elif report_key in ('branch-sales-summary', 'hq-branch-earnings'):
         branch_scope = 'all'
     else:
         branch_scope = 'main'
@@ -2997,9 +2997,7 @@ def export_report(report_key):
         filename = f"Sales_Order_Summary_{start_date}_{end_date}.csv"
 
     elif report_key in ('branch-sales-summary', 'hq-branch-earnings'):
-        if report_key == 'hq-branch-earnings' and (is_branch_user or session.get('is_branch_mode')):
-            flash("Access denied: HQ Branch Earnings is restricted to Headquarters administrators only.", "warning")
-            return redirect(url_for('reports.reports_center'))
+        show_hq_earnings = (not is_branch_user) and (not session.get('is_branch_mode'))
 
         costing_scheme_id_param = request.args.get('costing_scheme_id', '').strip()
         default_costing_scheme = query_one("SELECT id, name FROM pricing_schemes WHERE name ILIKE '%%Branch Cost%%' LIMIT 1")
@@ -3017,8 +3015,15 @@ def export_report(report_key):
         curr_mult = khr_rate if currency == 'KHR' else 1.0
         curr_sym = '៛' if currency == 'KHR' else '$'
 
-        if report_key == 'hq-branch-earnings':
-            writer.writerow(['Category', 'Item SKU', 'Item Name', 'Quantity Sold', 'Packaging', f'Branch Cost / Pc ({curr_sym})', f'HQ Costing / Pc ({curr_sym})', f'HQ Earning / Pc ({curr_sym})', f'Total Billed to Branch ({curr_sym})', f'Total HQ Cost ({curr_sym})', f'HQ Net Earnings ({curr_sym})', 'HQ Margin %'])
+        if show_hq_earnings:
+            writer.writerow([
+                'Category', 'Item SKU', 'Item Name', 'Quantity Sold', 'Packaging',
+                f'Sale Price / Pcs ({curr_sym})', f'Branch Cost / Pc ({curr_sym})',
+                f'Total Sales ({curr_sym})', f'Total Branch Cost / Billed ({curr_sym})',
+                f'Branch Profit ({curr_sym})', 'Branch Margin %',
+                f'HQ Costing / Pc ({curr_sym})', f'HQ Earning / Pc ({curr_sym})',
+                f'Total HQ Cost ({curr_sym})', f'HQ Net Earnings ({curr_sym})', 'HQ Margin %'
+            ])
         else:
             writer.writerow(['Category', 'Item SKU', 'Item Name', 'Quantity Sold', 'Packaging', f'Sale Price / Pcs ({curr_sym})', f'Branch Unit Cost ({curr_sym})', f'Total Sales ({curr_sym})', f'Total Branch Cost ({curr_sym})', f'Branch Profit ({curr_sym})', 'Margin %'])
 
@@ -3149,17 +3154,21 @@ def export_report(report_key):
             hq_cost_pc_str = f"{hq_c:,.3f}" if currency == 'USD' else f"{hq_c:,.0f}"
             spread_pc_str = f"{spread_pc:,.3f}" if currency == 'USD' else f"{spread_pc:,.0f}"
 
-            if report_key == 'hq-branch-earnings':
+            if show_hq_earnings:
                 writer.writerow([
                     r['category_name'],
                     r['sku'],
                     r['item_name'],
                     f"{qty_pcs:.0f}",
                     pack_str,
+                    price_pc_str,
                     cost_pc_str,
+                    f"{sales:,.2f}" if currency == 'USD' else f"{sales:,.0f}",
+                    f"{tot_cost:,.2f}" if currency == 'USD' else f"{tot_cost:,.0f}",
+                    f"{profit:,.2f}" if currency == 'USD' else f"{profit:,.0f}",
+                    f"{m_pct:.1f}%",
                     hq_cost_pc_str,
                     spread_pc_str,
-                    f"{tot_cost:,.2f}" if currency == 'USD' else f"{tot_cost:,.0f}",
                     f"{tot_hq_cost:,.2f}" if currency == 'USD' else f"{tot_hq_cost:,.0f}",
                     f"{hq_earn:,.2f}" if currency == 'USD' else f"{hq_earn:,.0f}",
                     f"{hq_m_pct:.1f}%"
@@ -3178,7 +3187,7 @@ def export_report(report_key):
                     f"{profit:,.2f}" if currency == 'USD' else f"{profit:,.0f}",
                     f"{m_pct:.1f}%"
                 ])
-        filename = f"HQ_Branch_Earnings_{start_date}_{end_date}.csv" if report_key == 'hq-branch-earnings' else f"Branch_Sales_Summary_{start_date}_{end_date}.csv"
+        filename = f"Branch_Sales_and_HQ_Earnings_{start_date}_{end_date}.csv" if show_hq_earnings else f"Branch_Sales_Summary_{start_date}_{end_date}.csv"
 
     else:
         writer.writerow(['Order Number', 'Date', 'Customer', 'Status', 'Total Amount ($)'])
