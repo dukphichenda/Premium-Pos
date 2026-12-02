@@ -5882,19 +5882,40 @@ function executeAnimatedOrderNavigation(targetUrl, clickedEl, skipHistoryPush) {
         try { sessionStorage.removeItem('inflow_so_search_query'); } catch(e) {}
     }
 
-    // When filtering by Open, any previously completed/paid SO that was just completed in this session disappears once user clicks another SO (ONLY if NOT actively searching!)
-    const curStatusFilter = (sessionStorage.getItem('inflow_so_status_filter') || '{{ status_filter or "Open" }}').toLowerCase().trim();
-    if (!liveSearchVal && (curStatusFilter === 'open' || curStatusFilter === 'unfulfilled')) {
-        let removedAny = false;
-        document.querySelectorAll('.so-sidebar-card[data-status="paid"][data-just-completed="true"]').forEach(card => {
+    // Auto-remove bills whose status no longer matches the active status filter (e.g. a bill completed to Paid while filtering Open) as soon as user clicks another bill
+    const urlStatusFilterNow = (new URL(window.location.href).searchParams.get('status_filter') || '').trim();
+    const curStatusFilter = (urlStatusFilterNow || '{{ status_filter or "Open" }}' || sessionStorage.getItem('inflow_so_status_filter') || 'open').toLowerCase().trim();
+    if (curStatusFilter && curStatusFilter !== 'all' && curStatusFilter !== 'all orders') {
+        const clickedCardEl = (clickedEl && clickedEl.closest) ? (clickedEl.closest('.so-sidebar-card') || clickedEl) : clickedEl;
+        const removedOids = new Set();
+        document.querySelectorAll('.so-sidebar-card:not(.so-customer-match-card)').forEach(card => {
             const cardOid = parseInt(card.getAttribute('data-order-id'), 10);
-            if (card !== clickedEl && (!targetOrderId || cardOid !== targetOrderId)) {
+            if (card === clickedCardEl || (targetOrderId && cardOid === targetOrderId)) return;
+            const cardStatus = (card.getAttribute('data-status') || '').toLowerCase().trim();
+            if (!cardStatus) return;
+
+            let matchesFilter = true;
+            if (curStatusFilter === 'open' || curStatusFilter === 'unfulfilled') {
+                matchesFilter = (cardStatus === 'open' || cardStatus === 'unfulfilled');
+            } else if (['paid', 'fulfilled', 'fully shipped', 'shipped', 'invoiced'].includes(curStatusFilter)) {
+                matchesFilter = ['paid', 'fulfilled', 'fully shipped', 'shipped', 'invoiced'].includes(cardStatus);
+            } else if (curStatusFilter === 'cancelled' || curStatusFilter === 'canceled') {
+                matchesFilter = (cardStatus === 'cancelled' || cardStatus === 'canceled');
+            } else if (curStatusFilter === 'quote') {
+                matchesFilter = (cardStatus === 'quote');
+            }
+
+            if (!matchesFilter) {
                 card.remove();
-                removedAny = true;
+                if (!isNaN(cardOid)) removedOids.add(cardOid);
             }
         });
-        if (removedAny) {
-            const visibleCards = document.querySelectorAll('.so-sidebar-card:not([style*="display: none"])');
+
+        if (removedOids.size > 0) {
+            removedOids.forEach(oid => {
+                document.querySelectorAll(`.inflow-drawer-row[data-order-id="${oid}"], .inflow-expanded-row[data-order-id="${oid}"]`).forEach(r => r.remove());
+            });
+            const visibleCards = document.querySelectorAll('.so-sidebar-card:not(.so-customer-match-card):not([style*="display: none"])');
             const countDisplay = document.getElementById('soVisibleCountDisplay');
             if (countDisplay) {
                 countDisplay.innerText = visibleCards.length;
