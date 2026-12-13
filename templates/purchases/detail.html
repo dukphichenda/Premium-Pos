@@ -587,18 +587,29 @@ html.is-desktop-view .po-mobile-drawer-backdrop {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 6px;
 }
 .po-card-number {
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 700;
     color: #2D241E;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.po-card-badges-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
 }
 .po-card-badge {
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 700;
     border-radius: 9999px;
-    padding: 1px 8px;
+    padding: 1px 7px;
     display: inline-block;
+    line-height: 1.35;
 }
 .po-card-badge.badge-fulfilled {
     background: #7A5531;
@@ -608,7 +619,7 @@ html.is-desktop-view .po-mobile-drawer-backdrop {
     background: transparent;
     color: #7A5531;
     border: 1.5px solid #7A5531;
-    padding: 0 7px;
+    padding: 0 6px;
 }
 .po-card-badge.badge-partial {
     background: #D97706;
@@ -617,6 +628,29 @@ html.is-desktop-view .po-mobile-drawer-backdrop {
 .po-card-badge.badge-cancelled {
     background: #94A3B8;
     color: #FFFFFF;
+}
+.po-pay-badge {
+    font-size: 9.5px;
+    font-weight: 700;
+    border-radius: 9999px;
+    padding: 1px 6px;
+    display: inline-block;
+    line-height: 1.35;
+}
+.po-pay-badge.badge-pay-paid {
+    background: #DCFCE7;
+    color: #166534;
+    border: 1px solid #86EFAC;
+}
+.po-pay-badge.badge-pay-partial {
+    background: #FEF3C7;
+    color: #92400E;
+    border: 1px solid #FDE68A;
+}
+.po-pay-badge.badge-pay-unpaid {
+    background: #FEE2E2;
+    color: #B91C1C;
+    border: 1px solid #FECACA;
 }
 .po-card-vendor-row {
     display: flex;
@@ -1767,6 +1801,9 @@ input:checked + .po-toggle-slider:before {
                     <div class="po-menu-item {% if status_filter == 'Paid' %}active{% endif %}" onclick="selectPoStatusFilter('Paid')">
                         <span>💵 Paid</span>
                     </div>
+                    <div class="po-menu-item {% if status_filter == 'Unpaid' %}active{% endif %}" onclick="selectPoStatusFilter('Unpaid')">
+                        <span>⏳ Unpaid</span>
+                    </div>
                     <div class="po-menu-separator"></div>
                     <div class="po-menu-item {% if status_filter == 'Cancelled' %}active{% endif %}" onclick="selectPoStatusFilter('Cancelled')">
                         <span>✕ Cancelled</span>
@@ -1873,6 +1910,16 @@ input:checked + .po-toggle-slider:before {
                 {% set o_badge = 'Cancelled' %}
             {% endif %}
 
+            {% set o_pay = 'Unpaid' %}
+            {% set o_pay_class = 'badge-pay-unpaid' %}
+            {% if (o.payment_status or '')|upper == 'PAID' or (o.status or '')|upper == 'PAID' %}
+                {% set o_pay = 'Paid' %}
+                {% set o_pay_class = 'badge-pay-paid' %}
+            {% elif (o.payment_status or '')|upper == 'PARTIAL' or (o.paid_amount or 0)|float > 0 %}
+                {% set o_pay = 'Partial' %}
+                {% set o_pay_class = 'badge-pay-partial' %}
+            {% endif %}
+
             <div class="po-list-card {% if not is_new and order and o.id == order.id %}active{% endif %}" 
                  id="poCard_{{ o.id }}" 
                  data-id="{{ o.id }}"
@@ -1881,19 +1928,23 @@ input:checked + .po-toggle-slider:before {
                  data-vendor-id="{{ o.vendor_id or '' }}"
                  data-location-id="{{ o.location_id or '' }}"
                  data-status="{{ o_badge }}"
+                 data-payment-status="{{ o_pay }}"
                  data-order-date="{{ (o.order_date | format_inflow_date)|lower if o.order_date else '' }}"
                  onclick="selectPurchaseOrder({{ o.id }})">
                 <div class="po-card-top-row">
                     <span class="po-card-number">{{ o.order_number }}</span>
-                    {% if o_badge == 'Fulfilled' %}
-                        <span class="po-card-badge badge-fulfilled">Fulfilled</span>
-                    {% elif o_badge == 'Partial' %}
-                        <span class="po-card-badge badge-partial">Partial</span>
-                    {% elif o_badge == 'Cancelled' %}
-                        <span class="po-card-badge badge-cancelled">Cancelled</span>
-                    {% else %}
-                        <span class="po-card-badge badge-unfulfilled">Unfulfilled</span>
-                    {% endif %}
+                    <div class="po-card-badges-wrap">
+                        <span class="po-pay-badge {{ o_pay_class }}">{{ o_pay }}</span>
+                        {% if o_badge == 'Fulfilled' %}
+                            <span class="po-card-badge badge-fulfilled">Fulfilled</span>
+                        {% elif o_badge == 'Partial' %}
+                            <span class="po-card-badge badge-partial">Partial</span>
+                        {% elif o_badge == 'Cancelled' %}
+                            <span class="po-card-badge badge-cancelled">Cancelled</span>
+                        {% else %}
+                            <span class="po-card-badge badge-unfulfilled">Unfulfilled</span>
+                        {% endif %}
+                    </div>
                 </div>
                 <div class="po-card-vendor-row" title="{{ o.vendor_name or 'No vendor' }}">
                     <span class="po-card-vendor-icon">🏪</span>
@@ -3390,13 +3441,20 @@ function filterPoSidebarOrders() {
         const vendorId = card.dataset.vendorId || '';
         const locId = card.dataset.locationId || '';
         const st = card.dataset.status || '';
+        const paySt = card.dataset.paymentStatus || 'Unpaid';
 
         let match = true;
         if (liveVal && !num.includes(liveVal) && !vendor.includes(liveVal) && !orderDate.includes(liveVal)) {
             match = false;
         }
-        if (statusVal !== 'All' && st !== statusVal) {
-            match = false;
+        if (statusVal !== 'All') {
+            if (statusVal === 'Paid') {
+                if (paySt !== 'Paid') match = false;
+            } else if (statusVal === 'Unpaid') {
+                if (paySt === 'Paid') match = false;
+            } else if (st !== statusVal) {
+                match = false;
+            }
         }
         if (locVal !== 'All' && String(locId) !== String(locVal)) {
             match = false;
@@ -3485,6 +3543,16 @@ function renderPoDetailsInCanvas(order, lines, receivePct, linkedExpense) {
     const activeCard = document.getElementById('poCard_' + order.id);
     if (activeCard) {
         activeCard.dataset.status = order.status_badge;
+        const payLabel = (String(order.payment_status || '').toUpperCase() === 'PAID' || String(order.status || '').toUpperCase() === 'PAID')
+            ? 'Paid'
+            : ((String(order.payment_status || '').toUpperCase() === 'PARTIAL' || parseFloat(order.paid_amount || 0) > 0) ? 'Partial' : 'Unpaid');
+        const payClass = payLabel === 'Paid' ? 'badge-pay-paid' : (payLabel === 'Partial' ? 'badge-pay-partial' : 'badge-pay-unpaid');
+        activeCard.dataset.paymentStatus = payLabel;
+        const payBadge = activeCard.querySelector('.po-pay-badge');
+        if (payBadge) {
+            payBadge.className = `po-pay-badge ${payClass}`;
+            payBadge.innerText = payLabel;
+        }
         const cardBadge = activeCard.querySelector('.po-card-badge');
         if (cardBadge) {
             cardBadge.className = `po-card-badge ${bClass}`;

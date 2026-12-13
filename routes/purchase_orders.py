@@ -196,6 +196,8 @@ def _get_po_drawer_data(date_filter='All', status_filter='All', vendor_search=''
                 status_clauses.append("po.status IN ('RECEIVED', 'FULFILLED')")
             elif p == 'Paid':
                 status_clauses.append("(po.status = 'PAID' OR po.payment_status = 'PAID')")
+            elif p == 'Unpaid':
+                status_clauses.append("(COALESCE(po.payment_status, 'UNPAID') != 'PAID' AND po.status != 'PAID')")
             elif p == 'Cancelled':
                 status_clauses.append("po.status IN ('CANCELLED', 'VOID')")
         if status_clauses:
