@@ -1975,7 +1975,7 @@ input:checked + .po-toggle-slider:before {
                  data-status="{{ o_badge }}"
                  data-payment-status="{{ o_pay }}"
                  data-order-date="{{ (o.order_date | format_inflow_date)|lower if o.order_date else '' }}"
-                 onclick="selectPurchaseOrder({{ o.id }})">
+                 onclick="selectPurchaseOrder({{ o.id }}, false, { fromSidebarClick: true })">
                 <div class="po-card-top-row">
                     <span class="po-card-number">{{ o.order_number }}</span>
                     <div class="po-card-badges-wrap">
@@ -2883,7 +2883,7 @@ input:checked + .po-toggle-slider:before {
             <h2 class="modal-title">Record Payment to Vendor</h2>
             <button class="modal-close" onclick="closePaymentModal()">✕</button>
         </div>
-        <form method="POST" id="poRecordPaymentForm" action="{% if not is_new and order %}{{ url_for('purchase_orders.record_payment', id=order.id) }}{% endif %}">
+        <form method="POST" id="poRecordPaymentForm" action="{% if not is_new and order %}{{ url_for('purchase_orders.record_payment', id=order.id) }}{% endif %}" onsubmit="handlePoRecordPaymentSubmit(event)">
             <div style="padding: 16px 20px;">
                 <div class="form-group" style="margin-bottom: 12px;">
                     <label class="form-label">Payment Date:</label>
@@ -2913,7 +2913,7 @@ input:checked + .po-toggle-slider:before {
             </div>
             <div class="modal-footer" style="padding: 12px 20px; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end; gap: 8px;">
                 <button type="button" class="btn btn-secondary" onclick="closePaymentModal()">Cancel</button>
-                <button type="submit" class="btn btn-primary" style="background: #7A5531; border-color: #7A5531;">Record Payment</button>
+                <button type="submit" id="btnPoRecordPaymentSubmit" class="btn btn-primary" style="background: #7A5531; border-color: #7A5531;">Record Payment</button>
             </div>
         </form>
     </div>
@@ -3518,24 +3518,37 @@ let currentActiveOrder = null;
 let currentActiveLines = [];
 
 // Select Purchase Order from Left Master Sidebar
-function selectPurchaseOrder(id, skipDirtyCheck = false) {
+function selectPurchaseOrder(id, skipDirtyCheck = false, options = {}) {
     if (!id) return;
-    if (!skipDirtyCheck && String(id) !== String(currentActivePoId) && hasPoUnsavedWork()) {
+    const isSameOrder = String(id) === String(currentActivePoId);
+    const preserveScroll = !!(options && options.preserveScroll) || isSameOrder;
+    const fromSidebarClick = !!(options && options.fromSidebarClick);
+
+    if (!skipDirtyCheck && !isSameOrder && hasPoUnsavedWork()) {
         confirmPoLeaveIfDirty(function() {
             _poAllowUnload = false;
-            selectPurchaseOrder(id, true);
+            selectPurchaseOrder(id, true, options);
         });
         return;
     }
     _poAllowUnload = false;
     currentActivePoId = id;
+
+    const sidebarEl = document.getElementById('poMasterList');
+    const canvasEl = document.getElementById('poDetailCanvas');
+    const savedSidebarScroll = sidebarEl ? sidebarEl.scrollTop : 0;
+    const savedCanvasScroll = canvasEl ? canvasEl.scrollTop : 0;
+    const savedWinX = window.scrollX || window.pageXOffset || 0;
+    const savedWinY = window.scrollY || window.pageYOffset || 0;
     
-    // 1. Highlight card
+    // 1. Highlight card (do not scroll sidebar/page when refreshing in-place or clicking directly in sidebar)
     document.querySelectorAll('#poMasterList .po-list-card').forEach(c => c.classList.remove('active'));
     const activeCard = document.getElementById('poCard_' + id);
     if (activeCard) {
         activeCard.classList.add('active');
-        activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        if (!preserveScroll && !fromSidebarClick) {
+            activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
     }
 
     // 2. Push URL
@@ -3548,10 +3561,24 @@ function selectPurchaseOrder(id, skipDirtyCheck = false) {
         .then(r => r.json())
         .then(res => {
             if (res.success && res.order) {
+                const restoreSidebarTop = sidebarEl ? (preserveScroll ? savedSidebarScroll : sidebarEl.scrollTop) : 0;
+                const restoreCanvasTop = canvasEl ? (preserveScroll ? savedCanvasScroll : 0) : 0;
                 currentActiveOrder = res.order;
                 currentActiveLines = res.lines;
                 renderPoDetailsInCanvas(res.order, res.lines, res.receiving_percent, res.linked_expense);
                 clearPoDirty();
+                if (preserveScroll) {
+                    if (sidebarEl) sidebarEl.scrollTop = restoreSidebarTop;
+                    if (canvasEl) canvasEl.scrollTop = restoreCanvasTop;
+                    window.scrollTo(savedWinX, savedWinY);
+                    requestAnimationFrame(() => {
+                        if (sidebarEl) sidebarEl.scrollTop = restoreSidebarTop;
+                        if (canvasEl) canvasEl.scrollTop = restoreCanvasTop;
+                        window.scrollTo(savedWinX, savedWinY);
+                    });
+                } else if (sidebarEl) {
+                    sidebarEl.scrollTop = restoreSidebarTop;
+                }
             } else {
                 window.location.href = '/purchases/' + id;
             }
@@ -4687,7 +4714,7 @@ function submitReceiveModal(e) {
             closeReceiveModal();
             showPoToast(res.message || '✓ Goods received successfully into inventory!');
             if (typeof selectPurchaseOrder === 'function') {
-                selectPurchaseOrder(poId);
+                selectPurchaseOrder(poId, true, { preserveScroll: true });
             } else {
                 location.reload();
             }
@@ -4728,7 +4755,7 @@ async function quickReceiveAllAction() {
             closeReceiveModal();
             showPoToast(res.message || '✓ All purchase order goods fulfilled into inventory!');
             if (typeof selectPurchaseOrder === 'function') {
-                selectPurchaseOrder(poId);
+                selectPurchaseOrder(poId, true, { preserveScroll: true });
             } else {
                 location.reload();
             }
@@ -4761,7 +4788,7 @@ function unfulfillOrderAction() {
     .then(res => {
         if (res.success) {
             showPoToast('↩ Purchase order unfulfilled. Inventory reversed.');
-            selectPurchaseOrder(poId);
+            selectPurchaseOrder(poId, true, { preserveScroll: true });
         } else {
             alert(res.message || 'Error unfulfilling order.');
         }
@@ -5082,6 +5109,56 @@ async function openPaymentModal() {
         });
 }
 function closePaymentModal() { document.getElementById('poRecordPaymentModal').style.display = 'none'; }
+
+async function handlePoRecordPaymentSubmit(e) {
+    if (e) e.preventDefault();
+    const form = document.getElementById('poRecordPaymentForm');
+    if (!form) return;
+    const poId = document.getElementById('poIdHidden')?.value || currentActivePoId;
+    const actionUrl = form.action || (poId && poId !== '0' ? `/purchases/${poId}/pay` : '');
+    if (!actionUrl) {
+        alert('Please save the purchase order before recording a payment.');
+        return;
+    }
+
+    const submitBtn = document.getElementById('btnPoRecordPaymentSubmit');
+    const origBtnText = submitBtn ? submitBtn.innerText : 'Record Payment';
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerText = 'Recording...';
+    }
+
+    try {
+        const res = await fetch(actionUrl, {
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: new FormData(form)
+        });
+        const data = await res.json();
+        if (res.ok && data && data.success) {
+            closePaymentModal();
+            const refInput = document.getElementById('poPaymentRefInput');
+            if (refInput) refInput.value = '';
+            const notesInput = document.getElementById('poPaymentNotesInput');
+            if (notesInput) notesInput.value = '';
+            showPoToast(data.message || '✓ Payment recorded!');
+            if (typeof selectPurchaseOrder === 'function') {
+                selectPurchaseOrder(data.po_id || poId, true, { preserveScroll: true });
+            }
+        } else {
+            alert((data && data.message) || 'Error recording payment.');
+        }
+    } catch (err) {
+        alert('Network error occurred while recording payment.');
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = origBtnText;
+        }
+    }
+}
 
 function openPoAttachmentPreview(url, name) {
     if (!url) return;

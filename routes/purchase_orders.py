@@ -1740,10 +1740,14 @@ def delete_po_attachment(id, att_id):
 
 @purchase_orders_bp.route('/purchases/<int:id>/pay', methods=['POST'])
 def record_payment(id):
+    is_ajax = request.is_json or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
     try:
         amount = float(request.form.get('amount', 0) or 0)
         if amount <= 0:
-            flash("Payment amount must be greater than zero.", "error")
+            msg = "Payment amount must be greater than zero."
+            if is_ajax:
+                return jsonify({'success': False, 'message': msg}), 400
+            flash(msg, "error")
             return redirect(url_for('purchase_orders.detail_purchase', id=id))
 
         method = (request.form.get('payment_method') or request.form.get('method') or 'Bank Transfer (ABA / Prasac)').strip()
@@ -1753,11 +1757,17 @@ def record_payment(id):
 
         order = query_one("SELECT * FROM purchase_orders WHERE id = %s", (id,))
         if not order:
-            flash("Order not found.", "error")
+            msg = "Order not found."
+            if is_ajax:
+                return jsonify({'success': False, 'message': msg}), 404
+            flash(msg, "error")
             return redirect(url_for('purchase_orders.list_purchases'))
 
         if order['status'] == 'CANCELLED':
-            flash("Cannot record payment for a cancelled purchase order.", "error")
+            msg = "Cannot record payment for a cancelled purchase order."
+            if is_ajax:
+                return jsonify({'success': False, 'message': msg}), 400
+            flash(msg, "error")
             return redirect(url_for('purchase_orders.detail_purchase', id=id))
 
         new_paid = float(order['paid_amount'] or 0) + amount
@@ -1788,11 +1798,24 @@ def record_payment(id):
                     WHERE id = %s;
                 """, (amount, order['vendor_id']))
 
-        flash(f"Payment of ${amount:.2f} ({method}) to vendor recorded! Balance remaining: ${new_balance:.2f}", "success")
+        msg = f"Payment of ${amount:.2f} ({method}) to vendor recorded! Balance remaining: ${new_balance:.2f}"
+        if is_ajax:
+            return jsonify({
+                'success': True,
+                'message': msg,
+                'po_id': id,
+                'payment_status': new_pay_status,
+                'paid_amount': new_paid,
+                'balance_due': new_balance
+            })
+        flash(msg, "success")
         return redirect(url_for('purchase_orders.detail_purchase', id=id))
 
     except Exception as e:
-        flash(f"Error recording payment: {e}", "error")
+        msg = f"Error recording payment: {e}"
+        if is_ajax:
+            return jsonify({'success': False, 'message': msg}), 500
+        flash(msg, "error")
         return redirect(url_for('purchase_orders.detail_purchase', id=id))
 
 @purchase_orders_bp.route('/purchases/<int:id>/add-to-expenses', methods=['POST'])
