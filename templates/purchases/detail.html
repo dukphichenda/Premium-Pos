@@ -773,6 +773,20 @@ html.is-desktop-view .po-mobile-drawer-backdrop {
     background: #654425;
     color: #FFFFFF;
 }
+.po-top-action-btn.po-top-new-btn {
+    background: #0F766E;
+    color: #FFFFFF;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 4px;
+    box-shadow: 0 1px 3px rgba(15, 118, 110, 0.25);
+    transition: background 0.12s ease, transform 0.1s ease;
+}
+.po-top-action-btn.po-top-new-btn:hover {
+    background: #0D5E58;
+    color: #FFFFFF;
+}
 .po-top-action-btn.po-top-save-btn:active {
     background: #52361c;
 }
@@ -1098,28 +1112,59 @@ html.is-desktop-view .po-mobile-drawer-backdrop {
 .po-pipeline-right {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 12px;
 }
 .po-pipeline-action-link {
-    background: none;
-    border: none;
-    font-size: 12px;
-    font-weight: 600;
-    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #1E293B;
     cursor: pointer;
-    padding: 3px 8px;
-    border-radius: 4px;
+    padding: 8px 18px;
+    border-radius: 7px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    transition: background 0.12s ease, border-color 0.12s ease, transform 0.1s ease;
 }
 .po-pipeline-action-link:hover {
-    background: #F1ECE5;
-    color: #1E293B;
+    background: #F8FAFC;
+    border-color: #94A3B8;
+    color: #0F172A;
+}
+.po-pipeline-action-link.pay-btn {
+    background: #EFF6FF;
+    border-color: #93C5FD;
+    color: #1D4ED8;
+}
+.po-pipeline-action-link.pay-btn:hover {
+    background: #DBEAFE;
+    border-color: #60A5FA;
+    color: #1E40AF;
 }
 .po-pipeline-action-link.primary {
     background: #7A5531;
+    border-color: #7A5531;
     color: #FFFFFF;
+    box-shadow: 0 2px 4px rgba(122, 85, 49, 0.22);
 }
 .po-pipeline-action-link.primary:hover {
     background: #654425;
+    border-color: #654425;
+    color: #FFFFFF;
+}
+.po-pipeline-action-link.danger {
+    background: #FEF2F2;
+    border-color: #FCA5A5;
+    color: #B91C1C;
+}
+.po-pipeline-action-link.danger:hover {
+    background: #FEE2E2;
+    border-color: #F87171;
+    color: #991B1B;
 }
 .po-remarks-block {
     padding: 8px 24px;
@@ -2030,6 +2075,9 @@ input:checked + .po-toggle-slider:before {
                     <span id="poDirtyBadge" class="po-dirty-tag" style="display: none;">● Unsaved changes</span>
                 </div>
                 <div class="po-canvas-topbar-right">
+                    <button type="button" class="po-top-action-btn po-top-new-btn" id="poNewTopBtn" onclick="startNewPurchaseOrder()" title="Create New Purchase Order">
+                        <span>+</span> New PO
+                    </button>
                     <button type="submit" class="po-top-action-btn po-top-save-btn" id="poSaveBtn" title="Save Purchase Order (Ctrl+S)">
                         <span>💾</span> Save
                         <span id="poSaveDot" class="inflow-unsaved-dot" style="display: none;" title="Unsaved changes"></span>
@@ -2386,11 +2434,11 @@ input:checked + .po-toggle-slider:before {
                 <div class="po-pipeline-right" id="poPipelineActionButtons">
                     <!-- Quick Pay / Unpay Action -->
                     {% if order.payment_status == 'PAID' or order.status == 'PAID' %}
-                    <button type="button" class="po-pipeline-action-link" onclick="openPaymentModal()" title="View and modify payments">
+                    <button type="button" class="po-pipeline-action-link pay-btn" onclick="openPaymentModal()" title="View and modify payments">
                         ↩ Unpay
                     </button>
                     {% else %}
-                    <button type="button" class="po-pipeline-action-link" onclick="openPaymentModal()" title="Record payment for this order">
+                    <button type="button" class="po-pipeline-action-link pay-btn" onclick="openPaymentModal()" title="Record payment for this order">
                         💳 Pay
                     </button>
                     {% endif %}
@@ -2401,9 +2449,6 @@ input:checked + .po-toggle-slider:before {
                         ↩ Unfulfill
                     </button>
                     {% else %}
-                    <button type="button" class="po-pipeline-action-link" onclick="quickReceiveAllAction()" title="1-Click Receive All Remaining Items">
-                        ✓ Receive All
-                    </button>
                     <button type="button" class="po-pipeline-action-link primary" onclick="openReceiveModal()" title="Receive goods into inventory">
                         📦 Receive
                     </button>
@@ -3703,24 +3748,21 @@ function renderPoDetailsInCanvas(order, lines, receivePct, linkedExpense) {
         document.getElementById('poStepLine').className = 'po-step-connecting-line';
     }
 
-    // Dynamic Pipeline Action Buttons (Pay / Unfulfill / Receive All / Receive)
+    // Dynamic Pipeline Action Buttons (Pay / Unfulfill / Receive)
     const pipelineBtns = document.getElementById('poPipelineActionButtons');
     if (pipelineBtns) {
         let payBtnHtml = '';
         if (order.payment_status === 'PAID') {
-            payBtnHtml = `<button type="button" class="po-pipeline-action-link" onclick="openPaymentModal()" title="View payments">↩ Unpay</button>`;
+            payBtnHtml = `<button type="button" class="po-pipeline-action-link pay-btn" onclick="openPaymentModal()" title="View payments">↩ Unpay</button>`;
         } else {
-            payBtnHtml = `<button type="button" class="po-pipeline-action-link" onclick="openPaymentModal()" title="Record payment">💳 Pay</button>`;
+            payBtnHtml = `<button type="button" class="po-pipeline-action-link pay-btn" onclick="openPaymentModal()" title="Record payment">💳 Pay</button>`;
         }
 
         let receiveBtnHtml = '';
         if (order.status_badge === 'Fulfilled') {
             receiveBtnHtml = `<button type="button" class="po-pipeline-action-link danger" onclick="unfulfillOrderAction()" title="Reverse goods receipt">↩ Unfulfill</button>`;
         } else {
-            receiveBtnHtml = `
-                <button type="button" class="po-pipeline-action-link" onclick="quickReceiveAllAction()" title="1-Click Receive All Remaining Items">✓ Receive All</button>
-                <button type="button" class="po-pipeline-action-link primary" onclick="openReceiveModal()" title="Receive goods into inventory">📦 Receive</button>
-            `;
+            receiveBtnHtml = `<button type="button" class="po-pipeline-action-link primary" onclick="openReceiveModal()" title="Receive goods into inventory">📦 Receive</button>`;
         }
         pipelineBtns.innerHTML = payBtnHtml + receiveBtnHtml;
     }
