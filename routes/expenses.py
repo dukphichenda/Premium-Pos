@@ -1,8 +1,9 @@
 import json
+import zlib
 from datetime import datetime, date
 from decimal import Decimal
 from flask import Blueprint, render_template, request, jsonify, redirect, url_for, flash, send_file, session
-from database import query_one, query_all, execute, execute_returning_id
+from database import query_one, query_all, execute, execute_returning_id, get_db_cursor
 from services.expense_exporter import generate_monthly_excel, generate_monthly_pdf
 
 expenses_bp = Blueprint('expenses', __name__)
@@ -635,6 +636,75 @@ def print_monthly_report():
         today_date=date.today().strftime('%d-%b-%Y')
     )
 
+_EXPENSE_SUB_TOKEN_ENSURED = False
+
+def _ensure_expense_sub_token_col():
+    """Ensure submission_token columns exist once per worker for idempotent expense creation."""
+    global _EXPENSE_SUB_TOKEN_ENSURED
+    if _EXPENSE_SUB_TOKEN_ENSURED:
+        return
+    try:
+        with get_db_cursor(commit=True) as cur:
+            cur.execute("ALTER TABLE expenses ADD COLUMN IF NOT EXISTS submission_token VARCHAR(64);")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_expenses_sub_token ON expenses(submission_token);")
+            cur.execute("ALTER TABLE media_receipts ADD COLUMN IF NOT EXISTS submission_token VARCHAR(64);")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_media_receipts_sub_token ON media_receipts(submission_token);")
+        _EXPENSE_SUB_TOKEN_ENSURED = True
+    except Exception:
+        pass
+
+def _advisory_lock_key(raw_text):
+    """Return a signed 32-bit integer suitable for PostgreSQL pg_advisory_xact_lock."""
+    val = zlib.crc32(raw_text.encode('utf-8'))
+    if val >= 0x80000000:
+        val -= 0x100000000
+    return val
+
+def insert_expense_deduped(exp_date, item, category, unit_price, quantity, total_price, paid_by, notes, month_key, branch_id, submission_token=''):
+    """Atomically insert an expense while blocking duplicate token or 15-second double-submit retries."""
+    _ensure_expense_sub_token_col()
+    clean_item = (item or '').strip()
+    clean_cat = (category or 'General').strip()
+    clean_paid = (paid_by or '').strip()
+    clean_notes = (notes or '').strip()
+    clean_tok = (submission_token or '').strip()[:64] or None
+    norm_branch = int(branch_id) if branch_id is not None else 0
+    lock_key = _advisory_lock_key(
+        f"exp:{month_key}:{norm_branch}:{clean_item.lower()}:{round(float(total_price or 0), 2):.2f}:{exp_date}"
+    )
+
+    with get_db_cursor(commit=True) as cur:
+        cur.execute("SELECT pg_advisory_xact_lock(%s);", (lock_key,))
+
+        if clean_tok:
+            cur.execute("SELECT id FROM expenses WHERE submission_token = %s LIMIT 1;", (clean_tok,))
+            tok_row = cur.fetchone()
+            if tok_row:
+                return tok_row['id'], True
+
+        cur.execute("""
+            SELECT id FROM expenses
+            WHERE LOWER(TRIM(item)) = LOWER(%s)
+              AND expense_date = %s
+              AND ROUND(COALESCE(total_price, 0)::numeric, 2) = ROUND(%s::numeric, 2)
+              AND LOWER(TRIM(COALESCE(paid_by, ''))) = LOWER(%s)
+              AND LOWER(TRIM(COALESCE(category, ''))) = LOWER(%s)
+              AND COALESCE(branch_id, 0) = %s
+              AND created_at >= CURRENT_TIMESTAMP - INTERVAL '15 seconds'
+            ORDER BY id DESC LIMIT 1;
+        """, (clean_item, exp_date, float(total_price or 0), clean_paid, clean_cat, norm_branch))
+        recent = cur.fetchone()
+        if recent:
+            return recent['id'], True
+
+        cur.execute("""
+            INSERT INTO expenses (expense_date, item, category, unit_price, quantity, total_price, paid_by, notes, month_key, branch_id, submission_token)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING id;
+        """, (exp_date, clean_item, clean_cat, unit_price, quantity, total_price, clean_paid, clean_notes, month_key, branch_id, clean_tok))
+        inserted = cur.fetchone()
+        return (inserted['id'] if inserted else None), False
+
 # --- Expense Row Endpoints ---
 
 @expenses_bp.route('/expenses/add', methods=['POST'])
@@ -666,6 +736,7 @@ def add_expense():
         category = data.get('category', 'General').strip()
         notes = data.get('notes', '').strip()
         month_key = data.get('month_key', '').strip() or exp_date.strftime('%Y-%m')
+        submission_token = (data.get('submission_token') or '').strip()
 
         bid_raw = data.get('branch_id')
         if bid_raw is None or bid_raw == '':
@@ -678,30 +749,29 @@ def add_expense():
         else:
             branch_id = None
 
-        new_id = execute_returning_id("""
-            INSERT INTO expenses (expense_date, item, category, unit_price, quantity, total_price, paid_by, notes, month_key, branch_id)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            RETURNING id;
-        """, (exp_date, item, category, unit_price, quantity, total_price, paid_by, notes, month_key, branch_id))
+        new_id, was_duplicate = insert_expense_deduped(
+            exp_date, item, category, unit_price, quantity, total_price,
+            paid_by, notes, month_key, branch_id, submission_token=submission_token
+        )
 
         _get_or_create_monthly_summary(month_key, branch_id=str(branch_id) if branch_id else 'main')
 
+        msg = (
+            f"Recorded expense '{item}' (${total_price:,.2f}) successfully!"
+            if not was_duplicate
+            else f"Expense '{item}' already recorded (duplicate submit prevented)."
+        )
         if request.is_json:
             return jsonify({
                 'success': True,
                 'id': new_id,
-                'message': f"Recorded expense '{item}' successfully!"
+                'duplicate_prevented': was_duplicate,
+                'message': msg
             })
 
-        flash(f"Recorded expense '{item}' (${total_price:,.2f}) successfully!", 'success')
+        flash(msg, 'success')
         branch_param = str(branch_id) if branch_id else 'main'
         return redirect(url_for('expenses.monthly_expenses', month=month_key, branch=branch_param))
-
-    except Exception as e:
-        if request.is_json:
-            return jsonify({'success': False, 'error': str(e)}), 500
-        flash(f"Error adding expense: {e}", 'error')
-        return redirect(request.referrer or url_for('expenses.monthly_expenses'))
 
     except Exception as e:
         if request.is_json:
@@ -800,12 +870,41 @@ def add_media_receipt():
         amount = float(data.get('amount', 0) or 0)
         notes = data.get('notes', '').strip()
         month_key = data.get('month_key', '').strip() or rec_date.strftime('%Y-%m')
+        submission_token = (data.get('submission_token') or '').strip()[:64] or None
 
-        new_id = execute_returning_id("""
-            INSERT INTO media_receipts (receipt_date, customer_name, amount, notes, month_key)
-            VALUES (%s, %s, %s, %s, %s)
-            RETURNING id;
-        """, (rec_date, customer_name, amount, notes, month_key))
+        _ensure_expense_sub_token_col()
+        lock_key = _advisory_lock_key(f"media:{month_key}:{customer_name.lower()}:{round(amount, 2):.2f}:{rec_date}")
+        was_duplicate = False
+        new_id = None
+        with get_db_cursor(commit=True) as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(%s);", (lock_key,))
+            if submission_token:
+                cur.execute("SELECT id FROM media_receipts WHERE submission_token = %s LIMIT 1;", (submission_token,))
+                tok_row = cur.fetchone()
+                if tok_row:
+                    new_id = tok_row['id']
+                    was_duplicate = True
+            if not was_duplicate:
+                cur.execute("""
+                    SELECT id FROM media_receipts
+                    WHERE LOWER(TRIM(customer_name)) = LOWER(%s)
+                      AND receipt_date = %s
+                      AND ROUND(COALESCE(amount, 0)::numeric, 2) = ROUND(%s::numeric, 2)
+                      AND created_at >= CURRENT_TIMESTAMP - INTERVAL '15 seconds'
+                    ORDER BY id DESC LIMIT 1;
+                """, (customer_name, rec_date, amount))
+                recent = cur.fetchone()
+                if recent:
+                    new_id = recent['id']
+                    was_duplicate = True
+            if not was_duplicate:
+                cur.execute("""
+                    INSERT INTO media_receipts (receipt_date, customer_name, amount, notes, month_key, submission_token)
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                    RETURNING id;
+                """, (rec_date, customer_name, amount, notes, month_key, submission_token))
+                row = cur.fetchone()
+                new_id = row['id'] if row else None
 
         # Check if manual override is active; if not, auto-sync media_expense
         summary = query_one("SELECT manual_media_income FROM monthly_cash_summaries WHERE month_key = %s", (month_key,))
@@ -815,7 +914,7 @@ def add_media_receipt():
             execute("UPDATE monthly_cash_summaries SET media_expense = %s WHERE month_key = %s", (tot_val, month_key))
 
         if request.is_json:
-            return jsonify({'success': True, 'id': new_id, 'message': 'Media receipt added successfully'})
+            return jsonify({'success': True, 'id': new_id, 'duplicate_prevented': was_duplicate, 'message': 'Media receipt added successfully'})
 
         flash(f"Recorded Media receipt from '{customer_name}' (${amount:,.2f}) successfully!", 'success')
         return redirect(url_for('expenses.monthly_expenses', month=month_key))

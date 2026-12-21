@@ -600,7 +600,7 @@
                         <input type="date" id="quickDate" value="{{ today_date }}" style="width: 125px;">
                         <input type="text" id="quickPayer" placeholder="Paid by" list="payersList" style="width: 100px;">
                         <input type="text" id="quickCategory" placeholder="Category" list="categoriesList" style="width: 110px;">
-                        <button type="submit" class="btn btn-sm btn-primary" style="white-space: nowrap;">+ Add Row</button>
+                        <button type="submit" id="btnQuickExpenseSubmit" class="btn btn-sm btn-primary" style="white-space: nowrap;">+ Add Row</button>
                     </div>
                 </form>
             </div>
@@ -797,7 +797,7 @@
                     <input type="text" id="quickMediaCustomer" placeholder="Customer Name (e.g. Mak Thea, Sekla, FB Media...)" required style="flex: 2;">
                     <input type="number" id="quickMediaAmount" placeholder="Amount ($)" step="0.01" min="0" required style="width: 120px;">
                     <input type="text" id="quickMediaNotes" placeholder="Notes / Remark (optional)" style="flex: 1.5;">
-                    <button type="submit" class="btn btn-sm btn-primary" style="background: #16A34A; border-color: #15803D; white-space: nowrap;">
+                    <button type="submit" id="btnQuickMediaSubmit" class="btn btn-sm btn-primary" style="background: #16A34A; border-color: #15803D; white-space: nowrap;">
                         + Add Media Receipt
                     </button>
                 </div>
@@ -829,8 +829,9 @@
             </h3>
             <button type="button" class="modal-close-btn" onclick="closeModal('recordExpenseModal')">✕</button>
         </div>
-        <form method="POST" action="{{ url_for('expenses.add_expense') }}">
+        <form method="POST" id="recordExpenseForm" action="{{ url_for('expenses.add_expense') }}" onsubmit="return handleModalExpenseSubmit(event)">
             <input type="hidden" name="branch_id" value="{{ branch_scope }}">
+            <input type="hidden" name="submission_token" id="recordExpenseSubToken" value="">
             <div class="form-group mb-3">
                 <label class="form-label" style="font-size: 11.5px; font-weight: 600;">Item Name / Description (មុខទំនិញ/ការចំណាយ) *</label>
                 <input type="text" name="item" class="form-control" required placeholder="e.g. Vegetables, TTK Order, Staff Salary...">
@@ -876,7 +877,7 @@
 
             <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;">
                 <button type="button" class="btn btn-outline" onclick="closeModal('recordExpenseModal')">Cancel</button>
-                <button type="submit" class="btn btn-primary">Save Expense</button>
+                <button type="submit" id="btnRecordExpenseSubmit" class="btn btn-primary">Save Expense</button>
             </div>
         </form>
     </div>
@@ -1216,8 +1217,49 @@
         return isNaN(fallback) ? 0 : fallback;
     }
 
+    function genExpenseSubToken() {
+        try {
+            if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+                return window.crypto.randomUUID().replace(/-/g, '');
+            }
+        } catch (e) {}
+        return Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+    }
+
+    let _quickExpenseSubmitting = false;
+    let _quickExpenseToken = genExpenseSubToken();
+    let _quickMediaSubmitting = false;
+    let _quickMediaToken = genExpenseSubToken();
+
     function openRecordModal() {
+        const form = document.getElementById('recordExpenseForm');
+        const tok = document.getElementById('recordExpenseSubToken');
+        const btn = document.getElementById('btnRecordExpenseSubmit');
+        if (form) form.dataset.submitting = '0';
+        if (tok) tok.value = genExpenseSubToken();
+        if (btn) {
+            btn.disabled = false;
+            btn.innerText = 'Save Expense';
+        }
         openModal('recordExpenseModal');
+    }
+
+    function handleModalExpenseSubmit(e) {
+        const form = document.getElementById('recordExpenseForm');
+        if (!form) return true;
+        if (form.dataset.submitting === '1') {
+            if (e) e.preventDefault();
+            return false;
+        }
+        form.dataset.submitting = '1';
+        const tok = document.getElementById('recordExpenseSubToken');
+        if (tok && !tok.value) tok.value = genExpenseSubToken();
+        const btn = document.getElementById('btnRecordExpenseSubmit');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerText = 'Saving...';
+        }
+        return true;
     }
 
     function openBalanceModal() {
@@ -1304,6 +1346,8 @@
     // Quick Expense Submit
     async function handleQuickExpenseSubmit(e) {
         e.preventDefault();
+        if (_quickExpenseSubmitting) return;
+
         const item = document.getElementById('quickItem').value.trim();
         const price = parseFloat(document.getElementById('quickPrice').value) || 0;
         const qty = parseFloat(document.getElementById('quickQty').value) || 1;
@@ -1313,6 +1357,14 @@
         const category = document.getElementById('quickCategory').value.trim();
 
         if (!item) return;
+
+        _quickExpenseSubmitting = true;
+        const btn = document.getElementById('btnQuickExpenseSubmit');
+        const origText = btn ? btn.innerText : '+ Add Row';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerText = 'Adding...';
+        }
 
         try {
             const resp = await fetch("{{ url_for('expenses.add_expense') }}", {
@@ -1326,7 +1378,8 @@
                     expense_date: dateVal,
                     paid_by: payer,
                     category: category,
-                    branch_id: BRANCH_SCOPE
+                    branch_id: BRANCH_SCOPE,
+                    submission_token: _quickExpenseToken
                 })
             });
             const data = await resp.json();
@@ -1334,6 +1387,11 @@
                 saveExpenseScrollState(true);
                 window.location.reload();
             } else {
+                _quickExpenseSubmitting = false;
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = origText;
+                }
                 alert("Error: " + (data.error || "Failed to add expense"));
             }
         } catch (err) {
@@ -1346,6 +1404,8 @@
     // Quick Media Receipt Submit
     async function handleQuickMediaSubmit(e) {
         e.preventDefault();
+        if (_quickMediaSubmitting) return;
+
         const customer = document.getElementById('quickMediaCustomer').value.trim();
         const amount = parseFloat(document.getElementById('quickMediaAmount').value) || 0;
         const dateVal = document.getElementById('quickMediaDate').value;
@@ -1354,6 +1414,14 @@
         if (!customer || amount <= 0) {
             alert('Please provide valid customer name and amount.');
             return;
+        }
+
+        _quickMediaSubmitting = true;
+        const btn = document.getElementById('btnQuickMediaSubmit');
+        const origText = btn ? btn.innerText : '+ Add Media Receipt';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerText = 'Adding...';
         }
 
         try {
@@ -1365,7 +1433,8 @@
                     amount: amount,
                     receipt_date: dateVal,
                     notes: notes,
-                    month_key: CURRENT_MONTH
+                    month_key: CURRENT_MONTH,
+                    submission_token: _quickMediaToken
                 })
             });
             const data = await resp.json();
@@ -1373,6 +1442,11 @@
                 saveExpenseScrollState(false);
                 window.location.reload();
             } else {
+                _quickMediaSubmitting = false;
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = origText;
+                }
                 alert("Error: " + (data.error || "Failed to add media receipt"));
             }
         } catch (err) {

@@ -43,7 +43,8 @@
     <h3 style="font-size: 14.5px; font-weight: 700; color: #0F172A; margin: 0 0 14px 0; display: flex; align-items: center; gap: 6px;">
         <span>📝</span> Quick Record Expense for {{ branch.name }}
     </h3>
-    <form action="{{ url_for('branches.create_branch_expense', id=branch.id) }}" method="POST">
+    <form action="{{ url_for('branches.create_branch_expense', id=branch.id) }}" method="POST" onsubmit="if(this.dataset.submitting==='1'){return false;} this.dataset.submitting='1'; var b=this.querySelector('button[type=submit]'); if(b){b.disabled=true; b.innerText='Saving...';}">
+        <input type="hidden" name="submission_token" value="{{ range(100000000, 999999999)|random }}_{{ today_date }}">
         <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto; gap: 10px; align-items: flex-end;">
             <div>
                 <label style="font-size: 11.5px; font-weight: 600; color: #475569; display: block; margin-bottom: 4px;">Item Description *</label>

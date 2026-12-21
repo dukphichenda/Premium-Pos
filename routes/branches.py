@@ -1448,13 +1448,17 @@ def create_branch_expense(id):
         notes = request.form.get('notes', '').strip()
         exp_date = request.form.get('expense_date', datetime.now().strftime('%Y-%m-%d')).strip()
         m_key = exp_date[:7]
+        submission_token = (request.form.get('submission_token') or '').strip()
 
-        execute("""
-            INSERT INTO expenses (expense_date, item, category, unit_price, quantity, total_price, paid_by, notes, month_key, branch_id)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-        """, (exp_date, item, cat, price, qty, tot, paid_by, notes, m_key, id))
+        from routes.expenses import insert_expense_deduped
+        _, was_duplicate = insert_expense_deduped(
+            exp_date, item, cat, price, qty, tot, paid_by, notes, m_key, id, submission_token=submission_token
+        )
 
-        flash(f"Expense '${tot:,.2f}' recorded for {branch['name']}!", "success")
+        if was_duplicate:
+            flash(f"Expense '{item}' already recorded (duplicate submit prevented).", "success")
+        else:
+            flash(f"Expense '${tot:,.2f}' recorded for {branch['name']}!", "success")
     except Exception as e:
         flash(f"Error saving expense: {e}", "error")
 
