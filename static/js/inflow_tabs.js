@@ -696,14 +696,25 @@
                 }
 
                 const detected = detectTypeFromUrl(cleanPath || newPath);
-                const isStillNewOrder = (tab.title === 'New Sales Order' && (newPath.includes('/sales/new') || newPath.includes('/orders/new')));
+                const curEnTitle = (tab.origTitleEn || tab.title || '').trim();
+                const hasDedicatedSalesIdentity = (
+                    ['Open Invoice', 'Paid Invoice', 'Cancelled Invoice', 'Sale Order', 'Sales Order', 'Sales Orders', 'New Sales Order', 'Customer List'].includes(curEnTitle) ||
+                    curEnTitle.startsWith('Customer Sales') ||
+                    curEnTitle.startsWith('Sales:') ||
+                    curEnTitle.startsWith('Sales Order')
+                );
+                const isStillNewOrder = (curEnTitle === 'New Sales Order' && (newPath.includes('/sales/new') || newPath.includes('/orders/new')));
                 const isSalesOrderTab = (detected === 'sales' || (detected && detected.startsWith('sales')) || tab.type === 'sales' || (tab.type && tab.type.startsWith('sales')));
                 const soKey = isSalesOrderTab ? getSalesOrderKey(tab.url) : null;
-                const isDedicatedSalesTab = isSalesOrderTab && Boolean(soKey && (['so-open', 'so-paid', 'so-all', 'so-cancelled', 'so-new'].includes(soKey) || soKey.startsWith('so-search-') || soKey.startsWith('so-cust-')));
+                const isDedicatedSalesTab = isSalesOrderTab && hasDedicatedSalesIdentity && Boolean(soKey && (['so-open', 'so-paid', 'so-all', 'so-cancelled', 'so-new'].includes(soKey) || soKey.startsWith('so-search-') || soKey.startsWith('so-cust-')));
 
                 let nextEnglishTitle = null;
-                if (!isStillNewOrder && !isDedicatedSalesTab && pageTitle && pageTitle.toLowerCase() !== 'inflow premium' && pageTitle.length > 0) {
-                    nextEnglishTitle = pageTitle;
+                if (!isStillNewOrder && !isDedicatedSalesTab) {
+                    if (pageTitle && pageTitle.toLowerCase() !== 'inflow premium' && pageTitle.toLowerCase() !== 'sales order' && pageTitle.length > 0) {
+                        nextEnglishTitle = pageTitle;
+                    } else if (detected && detected !== 'default') {
+                        nextEnglishTitle = this.guessTitle(cleanPath || newPath, detected);
+                    }
                 }
 
                 const resolvedType = (detected && detected !== 'default') ? detected : tab.type;
@@ -1059,6 +1070,10 @@
                 }
 
                 const detectedType = detectTypeFromUrl(normalized || tab.url);
+                if (!finalTitle || ['Main Store Dashboard', 'Homepage', 'Branch Workspace'].includes(tab.origTitleEn) && ['Sales Order', 'Sale Order'].includes(finalTitle)) {
+                    const guessed = this.guessTitle(normalized || tab.url, detectedType);
+                    if (guessed && guessed !== 'Homepage') finalTitle = guessed;
+                }
                 this._applyTabMetaDom(tab, detectedType, finalTitle);
 
                 if (tab.id === this.activeTabId && window.history && window.history.replaceState) {
