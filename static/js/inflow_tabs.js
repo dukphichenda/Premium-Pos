@@ -128,9 +128,10 @@
 
     function getTabIconSvg(type, title = '') {
         const titleLower = (title || '').toLowerCase();
+        const isDashboardOrUntyped = (!type || type === 'default' || type === 'dashboard' || type === 'store');
         
         // Store Dashboard (Main Store Dashboard / Branch Dashboard) -> Green storefront icon
-        if (type === 'dashboard' || type === 'store' || titleLower.includes('dashboard') || titleLower.includes('main store') || titleLower.includes('branch')) {
+        if (type === 'dashboard' || type === 'store' || (isDashboardOrUntyped && (titleLower.includes('dashboard') || titleLower.includes('main store') || titleLower.includes('branch')))) {
             return `<span class="inflow-tab-icon icon-dashboard" title="Store Dashboard">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="#10B981">
                     <path d="M4 4h16l1.2 5.5H2.8L4 4z"/>
@@ -553,7 +554,7 @@
                     const activeClass = isActive ? 'active' : '';
                     const rawTitle = tab.origTitleEn || tab.label || tab.title || '';
                     if (!tab.origTitleEn) tab.origTitleEn = rawTitle;
-                    const isStore = (tab.type === 'dashboard' || tab.type === 'store' || (rawTitle && (rawTitle.includes('Dashboard') || rawTitle.includes('Main Store') || rawTitle.includes('Branch'))));
+                    const isStore = (tab.type === 'dashboard' || tab.type === 'store' || ((!tab.type || tab.type === 'default') && rawTitle && (rawTitle.includes('Dashboard') || rawTitle.includes('Main Store') || rawTitle.includes('Workspace'))));
                     const effectiveType = isStore ? 'dashboard' : (tab.type || 'default');
                     const typeClass = `tab-${effectiveType}`;
                     const displayTitle = (currentLangForTabs === 'km') ? this.translateTabTitle(rawTitle, 'km') : rawTitle;
@@ -627,6 +628,89 @@
                 });
             },
 
+            /**
+             * Shared helper: updates a tab's type, English title, translated label, icon, and accent bar cleanly.
+             */
+            _applyTabMetaDom: function (tab, detectedType, englishTitle) {
+                if (!tab) return;
+                const finalType = (detectedType && detectedType !== 'default') ? detectedType : (tab.type || 'default');
+                tab.type = finalType;
+
+                if (englishTitle && String(englishTitle).trim()) {
+                    const cleanEn = String(englishTitle).trim();
+                    tab.origTitleEn = cleanEn;
+                    const curLang = this.getLanguage ? this.getLanguage() : (localStorage.getItem('inflow_app_lang') || 'en');
+                    const displayTitle = (curLang === 'km') ? this.translateTabTitle(cleanEn, 'km') : cleanEn;
+                    tab.title = displayTitle;
+                    tab.label = displayTitle;
+                }
+
+                const isActive = (this.activeTabId === tab.id);
+                const tabElem = document.getElementById(`tab-item-${tab.id}`);
+                if (tabElem) {
+                    const shownTitle = tab.label || tab.title || '';
+                    const rawEn = tab.origTitleEn || shownTitle;
+                    tabElem.className = `inflow-tab-item tab-${finalType} ${isActive ? 'active' : ''}`.trim();
+                    tabElem.title = shownTitle;
+                    const lbl = document.getElementById(`tab-label-${tab.id}`);
+                    if (lbl) lbl.textContent = shownTitle;
+                    const iconSpan = tabElem.querySelector('.inflow-tab-icon');
+                    if (iconSpan) {
+                        iconSpan.outerHTML = getTabIconSvg(finalType, rawEn);
+                    }
+                }
+
+                if (isActive) {
+                    const accentLine = document.getElementById('inflowTabAccentLine');
+                    if (accentLine) {
+                        accentLine.className = `inflow-tab-accent-line theme-${finalType}`;
+                    }
+                }
+            },
+
+            /**
+             * Syncs a tab's URL, title, and category icon from a loaded/restored iframe document.
+             */
+            syncTabFromIframe: function (tabId, fullPath, docTitle) {
+                const tab = this.tabs.find(t => t.id === tabId);
+                if (!tab) return;
+
+                const cleanPath = (fullPath || '').replace(/[?&]embed=1/, '');
+                if (cleanPath) {
+                    tab.url = cleanPath;
+                }
+                const newPath = getCleanPath(cleanPath || tab.url);
+
+                if (tab.id === this.activeTabId && window.history && window.history.replaceState) {
+                    window.history.replaceState(null, '', cleanPath || '/');
+                    if (typeof window.renderCustomBottomBar === 'function') {
+                        try { window.renderCustomBottomBar(); } catch (e) {}
+                    }
+                }
+
+                let pageTitle = (docTitle || '').split('|')[0].trim();
+                if (pageTitle.includes(' - inFlow')) {
+                    pageTitle = pageTitle.split(' - inFlow')[0].trim();
+                } else if (pageTitle.includes(' - ')) {
+                    pageTitle = pageTitle.split(' - ')[0].trim();
+                }
+
+                const detected = detectTypeFromUrl(cleanPath || newPath);
+                const isStillNewOrder = (tab.title === 'New Sales Order' && (newPath.includes('/sales/new') || newPath.includes('/orders/new')));
+                const isSalesOrderTab = (detected === 'sales' || (detected && detected.startsWith('sales')) || tab.type === 'sales' || (tab.type && tab.type.startsWith('sales')));
+                const soKey = isSalesOrderTab ? getSalesOrderKey(tab.url) : null;
+                const isDedicatedSalesTab = isSalesOrderTab && Boolean(soKey && (['so-open', 'so-paid', 'so-all', 'so-cancelled', 'so-new'].includes(soKey) || soKey.startsWith('so-search-') || soKey.startsWith('so-cust-')));
+
+                let nextEnglishTitle = null;
+                if (!isStillNewOrder && !isDedicatedSalesTab && pageTitle && pageTitle.toLowerCase() !== 'inflow premium' && pageTitle.length > 0) {
+                    nextEnglishTitle = pageTitle;
+                }
+
+                const resolvedType = (detected && detected !== 'default') ? detected : tab.type;
+                this._applyTabMetaDom(tab, resolvedType, nextEnglishTitle);
+                this.saveTabsToStorage();
+            },
+
             createViewportElement: function (tab) {
                 const viewport = document.createElement('div');
                 viewport.className = 'inflow-tab-viewport';
@@ -678,42 +762,25 @@
                                 return;
                             }
 
-                            tab.url = newPath + iframe.contentWindow.location.search;
+                            const fullPath = newPath + iframe.contentWindow.location.search;
+                            MdiShell.syncTabFromIframe(tab.id, fullPath, frameDoc.title || '');
 
-                            // Sync top window browser address bar so F5 / reload reloads the current document URL, NOT the initial /sales/new
-                            if (tab.id === MdiShell.activeTabId && window.history && window.history.replaceState) {
-                                const cleanPath = tab.url.replace(/[?&]embed=1/, '');
-                                window.history.replaceState(null, '', cleanPath || '/');
-                                if (typeof window.renderCustomBottomBar === 'function') {
-                                    try { window.renderCustomBottomBar(); } catch(e) {}
+                            // Also listen for SPA history back/forward & bfcache restore on this iframe window
+                            try {
+                                const win = iframe.contentWindow;
+                                if (win && !win.__inflowTabHistoryBound) {
+                                    win.__inflowTabHistoryBound = true;
+                                    const onFrameHistory = () => {
+                                        try {
+                                            const curDoc = iframe.contentDocument || win.document;
+                                            const curFull = (win.location.pathname || '') + (win.location.search || '');
+                                            MdiShell.syncTabFromIframe(tab.id, curFull, curDoc ? curDoc.title : '');
+                                        } catch (e) {}
+                                    };
+                                    win.addEventListener('popstate', onFrameHistory);
+                                    win.addEventListener('pageshow', onFrameHistory);
                                 }
-                            }
-
-                            const docTitle = frameDoc.title || '';
-                            let pageTitle = docTitle.split('|')[0].trim();
-                            if (pageTitle.includes(' - inFlow')) {
-                                pageTitle = pageTitle.split(' - inFlow')[0].trim();
-                            } else if (pageTitle.includes(' - ')) {
-                                pageTitle = pageTitle.split(' - ')[0].trim();
-                            }
-                            const isStillNewOrder = (tab.title === 'New Sales Order' && (newPath.includes('/sales/new') || newPath.includes('/orders/new')));
-                            const isSalesOrderTab = tab.type === 'sales' || (tab.type && tab.type.startsWith('sales'));
-                            const soKey = isSalesOrderTab ? getSalesOrderKey(tab.url) : null;
-                            const isDedicatedSalesTab = isSalesOrderTab && Boolean(soKey && (['so-open', 'so-paid', 'so-all', 'so-cancelled', 'so-new'].includes(soKey) || soKey.startsWith('so-search-') || soKey.startsWith('so-cust-')));
-
-                            if (isStillNewOrder || isDedicatedSalesTab) {
-                                // Preserve dedicated category tab identities (Open Invoice, Paid Invoice, Sale Order, Search)
-                            } else if (pageTitle && pageTitle.toLowerCase() !== 'inflow premium' && pageTitle.length > 0) {
-                                tab.origTitleEn = pageTitle;
-                                const curL = MdiShell.getLanguage ? MdiShell.getLanguage() : (localStorage.getItem('inflow_app_lang') || 'en');
-                                const finalTitle = (curL === 'km') ? MdiShell.translateTabTitle(pageTitle, 'km') : pageTitle;
-                                tab.title = finalTitle;
-                                tab.label = finalTitle;
-                                const lbl = document.getElementById(`tab-label-${tab.id}`);
-                                if (lbl) lbl.textContent = finalTitle;
-                                const tabElem = document.getElementById(`tab-item-${tab.id}`);
-                                if (tabElem) tabElem.title = finalTitle;
-                            }
+                            } catch (e) {}
 
                             // Ensure newly loaded iframe receives current language immediately
                             const curAppLang = MdiShell.getLanguage ? MdiShell.getLanguage() : (localStorage.getItem('inflow_app_lang') || 'en');
@@ -741,26 +808,6 @@
                                 }
                                 iframe.contentWindow.postMessage({ type: 'INFLOW_VIEW_MODE_CHANGE', mode: 'desktop' }, '*');
                             } catch (e) {}
-
-                            // Sync tab category type if page redirected
-                            const detected = detectTypeFromUrl(newPath);
-                            if (detected && detected !== 'default' && detected !== tab.type) {
-                                tab.type = detected;
-                                const tabElem = document.getElementById(`tab-item-${tab.id}`);
-                                if (tabElem) {
-                                    tabElem.className = `inflow-tab-item tab-${detected} ${tab.id === MdiShell.activeTabId ? 'active' : ''}`.trim();
-                                    const iconSpan = tabElem.querySelector('.inflow-tab-icon');
-                                    if (iconSpan) {
-                                        iconSpan.outerHTML = getTabIconSvg(detected, tab.origTitleEn || tab.title || tab.label);
-                                    }
-                                }
-                                if (tab.id === MdiShell.activeTabId) {
-                                    const accentLine = document.getElementById('inflowTabAccentLine');
-                                    if (accentLine) accentLine.className = `inflow-tab-accent-line theme-${detected}`;
-                                }
-                            }
-
-                            MdiShell.saveTabsToStorage();
                         }
                     } catch (err) { }
                 };
@@ -938,38 +985,15 @@
 
                 const detectedType = newType || detectTypeFromUrl(cleanUrl);
                 let displayTitle = title || this.guessTitle(cleanUrl, detectedType);
-                if (!title && tab.title && !['Open Invoice', 'Paid Invoice', 'Sale Order', 'Sales Order', 'New Sales Order'].includes(tab.title)) {
-                    displayTitle = tab.title;
+                const genericKeepBlocked = ['Open Invoice', 'Paid Invoice', 'Sale Order', 'Sales Order', 'New Sales Order', 'Main Store Dashboard', 'Homepage', 'Branch Workspace'];
+                if (!title && tab.type === detectedType && tab.title && !genericKeepBlocked.includes(tab.title) && !tab.title.endsWith(' Workspace')) {
+                    displayTitle = tab.origTitleEn || tab.title;
                 }
 
                 tab.url = cleanUrl;
-                tab.type = detectedType;
-                tab.title = displayTitle;
-                tab.label = displayTitle;
+                this._applyTabMetaDom(tab, detectedType, displayTitle);
 
                 const isActive = (this.activeTabId === tabId);
-
-                // Update DOM tab item in tab bar
-                const tabElem = document.getElementById(`tab-item-${tab.id}`);
-                if (tabElem) {
-                    const rawTitle = tab.origTitleEn || tab.label || tab.title || title || displayTitle;
-                    tabElem.className = `inflow-tab-item tab-${detectedType} ${isActive ? 'active' : ''}`.trim();
-                    tabElem.title = displayTitle;
-                    tabElem.innerHTML = `
-                        ${getTabIconSvg(detectedType, rawTitle)}
-                        <span class="inflow-tab-label" id="tab-label-${tab.id}">${displayTitle}</span>
-                        <button type="button" class="inflow-tab-close" 
-                                onclick="window.inflowMdi.closeTab('${tab.id}', event)" title="Close tab">✕</button>
-                    `;
-                }
-
-                // Update Accent Line if active
-                if (isActive) {
-                    const accentLine = document.getElementById('inflowTabAccentLine');
-                    if (accentLine) {
-                        accentLine.className = `inflow-tab-accent-line theme-${detectedType}`;
-                    }
-                }
 
                 // Update iframe src
                 const vp = document.getElementById(`viewport-${tab.id}`);
@@ -1001,20 +1025,29 @@
             /**
              * Fast metadata update for in-place SPA navigation (updates tab title, stored URL, and top browser address bar WITHOUT reloading the iframe).
              */
-            updateActiveTabMeta: function (cleanUrl, displayTitle) {
-                const tab = this.tabs.find(t => t.id === this.activeTabId);
+            updateActiveTabMeta: function (cleanUrl, displayTitle, targetTabId = null) {
+                const tab = targetTabId
+                    ? (this.tabs.find(t => t.id === targetTabId) || this.tabs.find(t => t.id === this.activeTabId))
+                    : this.tabs.find(t => t.id === this.activeTabId);
                 if (!tab) return;
                 const normalized = (cleanUrl || '').replace(/[?&]embed=1/, '');
-                tab.url = normalized;
+                if (normalized) {
+                    tab.url = normalized;
+                }
 
                 const soIdMatch = normalized.match(/\/sales\/(\d+)/);
+                const poIdMatch = normalized.match(/\/purchases\/(\d+)/);
                 let finalTitle = displayTitle;
-                if (displayTitle && (displayTitle.includes('SO-') || displayTitle.includes('SO #') || displayTitle.startsWith('Sales Order:'))) {
+                if (displayTitle && (displayTitle.includes('SO-') || displayTitle.includes('SO #') || displayTitle.startsWith('Sales Order:') || displayTitle.includes('PO-') || displayTitle.startsWith('Purchase Order:') || displayTitle.startsWith('PO:'))) {
                     finalTitle = displayTitle;
                 } else if (normalized.includes('/sales/new') || normalized.includes('/sales/create') || normalized.includes('/orders/new')) {
                     finalTitle = 'New Sales Order';
+                } else if (normalized.includes('/purchases/new') || normalized.includes('/purchases/create')) {
+                    finalTitle = 'New Purchase Order';
                 } else if (soIdMatch && (!displayTitle || ['Open Invoice', 'Paid Invoice', 'Sale Order', 'Sales Order'].includes(displayTitle))) {
                     finalTitle = `Sale Order #${soIdMatch[1]}`;
+                } else if (poIdMatch && (!displayTitle || ['Purchase Order', 'Purchase Orders'].includes(displayTitle))) {
+                    finalTitle = `Purchase Order #${poIdMatch[1]}`;
                 } else if (displayTitle && !['Open Invoice', 'Paid Invoice', 'Sale Order', 'Sales Order'].includes(displayTitle)) {
                     finalTitle = displayTitle;
                 } else if (normalized.includes('status=PAID') || normalized.includes('status_filter=PAID')) {
@@ -1025,15 +1058,10 @@
                     finalTitle = 'Sales Orders';
                 }
 
-                if (finalTitle) {
-                    tab.title = finalTitle;
-                    tab.label = finalTitle;
-                    const lbl = document.getElementById(`tab-label-${tab.id}`);
-                    if (lbl) lbl.textContent = finalTitle;
-                    const tabElem = document.getElementById(`tab-item-${tab.id}`);
-                    if (tabElem) tabElem.title = finalTitle;
-                }
-                if (window.history && window.history.replaceState) {
+                const detectedType = detectTypeFromUrl(normalized || tab.url);
+                this._applyTabMetaDom(tab, detectedType, finalTitle);
+
+                if (tab.id === this.activeTabId && window.history && window.history.replaceState) {
                     window.history.replaceState(null, '', normalized || '/');
                 }
                 this.saveTabsToStorage();
@@ -1046,6 +1074,7 @@
                     type: detectedType,
                     title: displayTitle,
                     label: displayTitle,
+                    origTitleEn: displayTitle,
                     url: cleanUrl
                 };
 
@@ -1693,8 +1722,17 @@
                 }
             },
             updateActiveTabMeta: function (url, title) {
+                let callerTabId = null;
+                try {
+                    if (window.frameElement) {
+                        const vp = window.frameElement.closest('.inflow-tab-viewport');
+                        if (vp && vp.id && vp.id.startsWith('viewport-')) {
+                            callerTabId = vp.id.replace('viewport-', '');
+                        }
+                    }
+                } catch (e) {}
                 if (window.top && window.top.inflowMdi && typeof window.top.inflowMdi.updateActiveTabMeta === 'function') {
-                    window.top.inflowMdi.updateActiveTabMeta(url, title);
+                    window.top.inflowMdi.updateActiveTabMeta(url, title, callerTabId);
                 }
             },
             switchStoreContext: function (branchId, e) {
@@ -1741,6 +1779,20 @@
         // 2. Same-category navigation navigates/transforms current tab in-place (NO new tab)
         // 3. Cross-category navigation (e.g. Product -> Order History -> Sales Order) creates a new tab
         document.addEventListener('DOMContentLoaded', function () {
+            // Immediately sync tab metadata on DOMContentLoaded so slow assets/fonts never leave stale tab text
+            try {
+                let callerTabId = null;
+                if (window.frameElement) {
+                    const vp = window.frameElement.closest('.inflow-tab-viewport');
+                    if (vp && vp.id && vp.id.startsWith('viewport-')) {
+                        callerTabId = vp.id.replace('viewport-', '');
+                    }
+                }
+                if (callerTabId && window.top && window.top.inflowMdi && typeof window.top.inflowMdi.syncTabFromIframe === 'function') {
+                    window.top.inflowMdi.syncTabFromIframe(callerTabId, window.location.pathname + window.location.search, document.title || '');
+                }
+            } catch (e) {}
+
             document.addEventListener('click', function (e) {
                 const link = e.target.closest('a');
                 if (!link) return;

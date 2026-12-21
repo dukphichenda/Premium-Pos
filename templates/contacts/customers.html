@@ -2340,6 +2340,16 @@ function renderCustomerDetails(data) {
     // Customer Name, Contact Person, Phone, Email
     const nameEl = document.getElementById('detailCustomerName');
     if (nameEl) nameEl.textContent = c.name || '';
+    if (c.id && c.name) {
+        document.title = `${c.name} - Customer Detail - inFlow Premium`;
+        try {
+            if (window.inflowMdi && typeof window.inflowMdi.updateActiveTabMeta === 'function') {
+                window.inflowMdi.updateActiveTabMeta('/customers/' + c.id, 'Customer: ' + c.name);
+            } else if (window.top && window.top.inflowMdi && typeof window.top.inflowMdi.updateActiveTabMeta === 'function') {
+                window.top.inflowMdi.updateActiveTabMeta('/customers/' + c.id, 'Customer: ' + c.name);
+            }
+        } catch (err) {}
+    }
 
     const nameInp = document.getElementById('detailCustomerNameInput');
     if (nameInp) nameInp.value = c.name || '';

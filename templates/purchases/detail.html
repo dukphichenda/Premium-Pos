@@ -3588,6 +3588,22 @@ function selectPurchaseOrder(id, skipDirtyCheck = false, options = {}) {
         });
 }
 
+// Sync MDI top tab bar title/URL and iframe document.title for current PO
+function syncPoTabTitle(poId, orderNumber, isNewPo = false) {
+    const cleanNum = (orderNumber || '').trim();
+    const docTitle = isNewPo ? 'New Purchase Order - inFlow Cloud' : (cleanNum ? `Purchase Order ${cleanNum} - inFlow Cloud` : 'Purchase Order - inFlow Cloud');
+    document.title = docTitle;
+    const tabTitle = isNewPo ? 'New Purchase Order' : (cleanNum ? `Purchase Order: ${cleanNum}` : 'Purchase Order');
+    const targetUrl = isNewPo ? '/purchases/new' : (poId && poId != '0' ? `/purchases/${poId}` : (window.location.pathname + window.location.search));
+    try {
+        if (window.inflowMdi && typeof window.inflowMdi.updateActiveTabMeta === 'function') {
+            window.inflowMdi.updateActiveTabMeta(targetUrl, tabTitle);
+        } else if (window.top && window.top.inflowMdi && typeof window.top.inflowMdi.updateActiveTabMeta === 'function') {
+            window.top.inflowMdi.updateActiveTabMeta(targetUrl, tabTitle);
+        }
+    } catch (e) {}
+}
+
 // Render dynamic data into canvas
 function renderPoDetailsInCanvas(order, lines, receivePct, linkedExpense) {
     currentActivePoId = order.id;
@@ -3598,6 +3614,7 @@ function renderPoDetailsInCanvas(order, lines, receivePct, linkedExpense) {
     document.getElementById('poMainForm').action = `/purchases/${order.id}/save`;
     document.getElementById('poOrderNumberInput').value = order.order_number;
     document.getElementById('poOrderTitleDisplay').innerText = order.order_number;
+    syncPoTabTitle(order.id, order.order_number, false);
 
     // Attachments count
     const topAttCnt = document.getElementById('poTopAttachmentCount');
@@ -4569,6 +4586,10 @@ async function autoSavePoOrder(silent = false) {
             if (isNew && savedId) {
                 const newUrl = `/purchases/${savedId}`;
                 window.history.replaceState({ poId: savedId }, '', newUrl);
+            }
+            const savedOrderNum = data.order_number || document.getElementById('poOrderNumberInput')?.value || '';
+            if (savedId && savedId !== '0') {
+                syncPoTabTitle(savedId, savedOrderNum, false);
             }
 
             currentActivePoId = savedId;
@@ -5755,6 +5776,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const firstRow = document.querySelector('#poLineItemsBody tr.po-line-row');
     if (firstRow) selectPoGridRow(firstRow);
     syncPoSelectAllCheckbox();
+
+    // Ensure MDI top tab bar title reflects current PO immediately on load
+    syncPoTabTitle(
+        document.getElementById('poIdHidden')?.value || 0,
+        document.getElementById('poOrderNumberInput')?.value || '',
+        {{ 'true' if is_new else 'false' }}
+    );
+});
+
+window.addEventListener('popstate', (e) => {
+    const poId = (e.state && e.state.poId) || (window.location.pathname.match(/\/purchases\/(\d+)/) || [])[1];
+    if (poId && String(poId) !== String(currentActivePoId) && typeof selectPurchaseOrder === 'function') {
+        selectPurchaseOrder(poId, false);
+    }
 });
 </script>
 {% endblock %}
