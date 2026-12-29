@@ -1113,6 +1113,9 @@
             },
 
             switchTab: function (tabId, bypassGuard = false) {
+                if (!bypassGuard && this._suppressTabClickUntil && Date.now() < this._suppressTabClickUntil) {
+                    return;
+                }
                 const targetTab = this.tabs.find(t => t.id === tabId);
                 if (!targetTab) return;
 
@@ -1289,6 +1292,8 @@
             },
 
             bindGlobalEvents: function () {
+                this.bindTabDragEvents();
+
                 // Intercept Main Menu Links
                 document.querySelectorAll('#inflowMainMenuOverlay a.inflow-sub-item, #inflowMainMenuOverlay a.inflow-sub-sub-item').forEach(link => {
                     link.addEventListener('click', (e) => {
@@ -1335,6 +1340,135 @@
                         MdiShell.closeUserDropdown();
                     }
                 });
+            },
+
+            bindTabDragEvents: function () {
+                if (this._tabDragBound) return;
+                this._tabDragBound = true;
+
+                let dragState = null;
+
+                const clearDrag = (wasDragged) => {
+                    if (!dragState) return;
+                    const { el } = dragState;
+                    if (el) {
+                        el.classList.remove('is-dragging');
+                        el.style.transform = '';
+                    }
+                    document.body.classList.remove('inflow-tabs-dragging');
+                    if (wasDragged) {
+                        this._suppressTabClickUntil = Date.now() + 180;
+                        this.syncTabsOrderFromDom();
+                    }
+                    dragState = null;
+                };
+
+                document.addEventListener('pointerdown', (e) => {
+                    if (e.button !== undefined && e.button !== 0) return;
+                    const bar = document.getElementById('inflowTopTabBar');
+                    if (!bar || !bar.contains(e.target)) return;
+                    if (e.target.closest('.inflow-tab-close')) return;
+                    const tabEl = e.target.closest('.inflow-tab-item');
+                    const track = document.getElementById('inflowTabsTrack');
+                    if (!tabEl || !track) return;
+
+                    dragState = {
+                        el: tabEl,
+                        track: track,
+                        tabId: tabEl.id.replace('tab-item-', ''),
+                        startX: e.clientX,
+                        startY: e.clientY,
+                        active: false,
+                        pointerId: e.pointerId
+                    };
+                });
+
+                window.addEventListener('pointermove', (e) => {
+                    if (!dragState) return;
+                    if (dragState.pointerId !== undefined && e.pointerId !== dragState.pointerId) return;
+
+                    const dx = e.clientX - dragState.startX;
+                    const dy = e.clientY - dragState.startY;
+                    if (!dragState.active) {
+                        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+                        dragState.active = true;
+                        dragState.el.classList.add('is-dragging');
+                        document.body.classList.add('inflow-tabs-dragging');
+                    }
+
+                    const { el, track } = dragState;
+                    const curDx = e.clientX - dragState.startX;
+                    el.style.transform = `translate3d(${curDx}px, 0, 0)`;
+
+                    // Auto-scroll horizontal tab strip if dragging near edges
+                    const trackRect = track.getBoundingClientRect();
+                    if (e.clientX < trackRect.left + 32) {
+                        track.scrollLeft = Math.max(0, track.scrollLeft - 10);
+                    } else if (e.clientX > trackRect.right - 32) {
+                        track.scrollLeft += 10;
+                    }
+
+                    const elRect = el.getBoundingClientRect();
+                    const elCenter = elRect.left + (elRect.width / 2);
+                    const siblings = Array.from(track.querySelectorAll('.inflow-tab-item'));
+                    const curIdx = siblings.indexOf(el);
+                    if (curIdx < 0) return;
+
+                    for (let i = 0; i < siblings.length; i++) {
+                        if (i === curIdx) continue;
+                        const sib = siblings[i];
+                        const sibRect = sib.getBoundingClientRect();
+                        const sibCenter = sibRect.left + (sibRect.width / 2);
+
+                        if (i < curIdx && elCenter < sibCenter) {
+                            const prevOffset = el.offsetLeft;
+                            track.insertBefore(el, sib);
+                            const nextOffset = el.offsetLeft;
+                            dragState.startX += (nextOffset - prevOffset);
+                            el.style.transform = `translate3d(${e.clientX - dragState.startX}px, 0, 0)`;
+                            break;
+                        }
+                        if (i > curIdx && elCenter > sibCenter) {
+                            const prevOffset = el.offsetLeft;
+                            track.insertBefore(el, sib.nextSibling);
+                            const nextOffset = el.offsetLeft;
+                            dragState.startX += (nextOffset - prevOffset);
+                            el.style.transform = `translate3d(${e.clientX - dragState.startX}px, 0, 0)`;
+                            break;
+                        }
+                    }
+                });
+
+                window.addEventListener('pointerup', (e) => {
+                    if (!dragState) return;
+                    if (dragState.pointerId !== undefined && e.pointerId !== dragState.pointerId) return;
+                    clearDrag(dragState.active);
+                });
+
+                window.addEventListener('pointercancel', () => {
+                    if (!dragState) return;
+                    clearDrag(dragState.active);
+                });
+            },
+
+            syncTabsOrderFromDom: function () {
+                const track = document.getElementById('inflowTabsTrack');
+                if (!track) return;
+                const domIds = Array.from(track.querySelectorAll('.inflow-tab-item'))
+                    .map(el => el.id.replace('tab-item-', ''));
+                if (domIds.length === 0) return;
+
+                const byId = new Map(this.tabs.map(t => [t.id, t]));
+                const reordered = [];
+                domIds.forEach(id => {
+                    if (byId.has(id)) {
+                        reordered.push(byId.get(id));
+                        byId.delete(id);
+                    }
+                });
+                byId.forEach(t => reordered.push(t));
+                this.tabs = reordered;
+                this.saveTabsToStorage();
             },
 
             currentLang: null,
