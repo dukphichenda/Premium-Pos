@@ -577,6 +577,12 @@
                             <button type="button" class="inflow-tab-add-btn" id="inflowTabAddBtn" onclick="window.addNewHomepageTab(event)" title="New Tab (Homepage)">+</button>
                         </div>
                     </div>
+                    <div class="inflow-bar-right">
+                        <button type="button" class="inflow-clear-tabs-btn" id="inflowClearTabsBtn" onclick="window.inflowMdi.clearAllTabs(event)" title="Clear all tabs and keep Dashboard">
+                            <span class="inflow-clear-tabs-icon">✕</span>
+                            <span>Clear All</span>
+                        </button>
+                    </div>
                 `;
 
                 // Sync Sidebar Store, Language, and User Widgets (Moved from Top Right)
@@ -1231,6 +1237,85 @@
                 }
             },
 
+            clearAllTabs: function (event) {
+                if (event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                }
+
+                const storeCtx = window.INFLOW_STORE_CONTEXT || {};
+                const isBranchMode = !!storeCtx.is_branch_mode;
+                const currentBranch = storeCtx.current_branch;
+                const homeUrl = (isBranchMode && currentBranch)
+                    ? `/branches/${currentBranch.id}/workspace`
+                    : '/dashboard';
+                const homeTitle = (isBranchMode && currentBranch)
+                    ? `${currentBranch.code || 'STM'} Workspace`
+                    : 'Main Store Dashboard';
+
+                // Guard any tabs that have unsaved edits before clearing
+                for (let i = 0; i < this.tabs.length; i++) {
+                    const t = this.tabs[i];
+                    const tClean = getCleanPath(t.url || '');
+                    if (tClean === homeUrl) continue;
+                    const vpCheck = document.getElementById(`viewport-${t.id}`);
+                    if (vpCheck) {
+                        const ifr = vpCheck.querySelector('iframe');
+                        if (ifr && ifr.contentWindow && typeof ifr.contentWindow.handleTabCloseAttempt === 'function') {
+                            const canClose = ifr.contentWindow.handleTabCloseAttempt('__CLOSE__', t.id);
+                            if (!canClose) {
+                                if (this.activeTabId !== t.id) {
+                                    this.switchTab(t.id, true);
+                                }
+                                return;
+                            }
+                        }
+                    }
+                }
+
+                let keepTab = this.tabs.find(t => {
+                    const p = getCleanPath(t.url || '');
+                    return p === homeUrl || (t.type === 'dashboard' && (p === '/dashboard' || p.includes('/workspace')));
+                }) || this.tabs[0] || null;
+
+                if (!keepTab) {
+                    keepTab = {
+                        id: 'tab-home-' + Date.now(),
+                        type: 'dashboard',
+                        title: homeTitle,
+                        label: homeTitle,
+                        origTitleEn: homeTitle,
+                        url: homeUrl
+                    };
+                }
+
+                // Remove every other viewport & tab
+                this.tabs.forEach(t => {
+                    if (t.id !== keepTab.id) {
+                        const vp = document.getElementById(`viewport-${t.id}`);
+                        if (vp) vp.remove();
+                    }
+                });
+
+                this.tabs = [keepTab];
+                this.activeTabId = keepTab.id;
+
+                const workspace = document.getElementById('inflowTabWorkspace');
+                if (workspace && !document.getElementById(`viewport-${keepTab.id}`)) {
+                    workspace.appendChild(this.createViewportElement(keepTab));
+                }
+
+                this.renderTabBar();
+                this.switchTab(keepTab.id, true);
+
+                if (getCleanPath(keepTab.url || '') !== homeUrl) {
+                    this.transformTab(keepTab.id, homeUrl, homeTitle, 'dashboard', false);
+                } else {
+                    this._applyTabMetaDom(keepTab, 'dashboard', homeTitle);
+                    this.saveTabsToStorage();
+                }
+            },
+
             /**
              * "If I add new tab it will go to home page"
              */
@@ -1620,6 +1705,7 @@
                 if (!title) return '';
                 if (lang !== 'km') return title;
                 const TAB_I18N = {
+                    'Main Store Dashboard': 'ផ្ទាំងគ្រប់គ្រងហាងធំ',
                     'Homepage': 'ទំព័រដើម',
                     'Home': 'ទំព័រដើម',
                     'Sales Orders': 'បញ្ជីការលក់',
