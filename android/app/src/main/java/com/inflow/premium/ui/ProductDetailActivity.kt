@@ -333,7 +333,7 @@ class ProductDetailActivity : AppCompatActivity() {
             }
             val tvHealth = TextView(this).apply {
                 text = if (loc.available > d.reorderPoint) "Healthy Stock" else "Low Stock"
-                setTextColor(if (loc.available > d.reorderPoint) Color.parseColor("#059669") else ContextCompat.getColor(this, R.color.cancel_red))
+                setTextColor(if (loc.available > d.reorderPoint) Color.parseColor("#059669") else ContextCompat.getColor(this@ProductDetailActivity, R.color.cancel_red))
                 textSize = 11f
                 setTypeface(null, android.graphics.Typeface.BOLD)
             }
