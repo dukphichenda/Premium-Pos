@@ -168,7 +168,7 @@ class VendorsActivity : AppCompatActivity() {
                 binding.tvVenActiveCount.text = "From ${res.stats.totalVendors} active accounts"
 
                 binding.pillVenAll.text = "All (${res.stats.totalVendors})"
-                binding.pillVenPayable.text = "● Has Open Payable (${res.stats.dueCount})"
+                binding.pillVenPayable.text = "â— Has Open Payable (${res.stats.dueCount})"
 
                 adapter.submitList(res.vendors)
                 binding.tvEmptyVendors.visibility = if (res.vendors.isEmpty()) View.VISIBLE else View.GONE
@@ -270,7 +270,7 @@ class VendorsAdapter(
             v.country.takeIf { it.isNotBlank() },
             v.phone.takeIf { it.isNotBlank() }
         )
-        b.tvVenContactMeta.text = metaParts.joinToString(" • ").ifBlank { "Supplier account" }
+        b.tvVenContactMeta.text = metaParts.joinToString(" â€¢ ").ifBlank { "Supplier account" }
 
         b.tvVenPurchased.text = if (v.totalPurchased >= 1_000_000.0) {
             String.format(Locale.US, "Purchased: $%.1fM", v.totalPurchased / 1_000_000.0)
@@ -280,9 +280,9 @@ class VendorsAdapter(
         b.tvVenOrderCount.text = "Orders: ${v.poCount} PO${if (v.poCount == 1) "" else "s"}"
 
         if (hasDue) {
-            b.cardVendorRoot.strokeColor = Color.parseColor("#FCA5A5")
-            b.tvVenInitials.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#FFE4E6"))
-            b.tvVenInitials.setTextColor(Color.parseColor("#BE123C"))
+            b.cardVendorRoot.strokeColor = androidx.core.content.ContextCompat.getColor(b.root.context, R.color.card_rose_stroke)
+            b.tvVenInitials.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(b.root.context, R.color.card_rose_bg))
+            b.tvVenInitials.setTextColor(androidx.core.content.ContextCompat.getColor(b.root.context, R.color.cancel_red))
             b.tvVenStatusTag.visibility = View.VISIBLE
             b.tvVenStatusTag.text = "Pending"
             b.tvVenDueCaption.visibility = View.VISIBLE
@@ -291,23 +291,23 @@ class VendorsAdapter(
             b.tvVenBalance.background = null
             b.btnVenDetailsOrPay.text = "Pay"
             b.btnVenDetailsOrPay.setBackgroundResource(R.drawable.bg_pill_slate_controls)
-            b.btnVenDetailsOrPay.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#FFE4E6"))
-            b.btnVenDetailsOrPay.setTextColor(Color.parseColor("#BE123C"))
+            b.btnVenDetailsOrPay.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(b.root.context, R.color.card_rose_bg))
+            b.btnVenDetailsOrPay.setTextColor(androidx.core.content.ContextCompat.getColor(b.root.context, R.color.cancel_red))
         } else {
-            b.cardVendorRoot.strokeColor = Color.parseColor("#E2E8F0")
-            b.tvVenInitials.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#ECFDF5"))
+            b.cardVendorRoot.strokeColor = androidx.core.content.ContextCompat.getColor(b.root.context, R.color.surface_stroke)
+            b.tvVenInitials.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(b.root.context, R.color.paid_green_bg))
             b.tvVenInitials.setTextColor(Color.parseColor("#0A6C62"))
             b.tvVenStatusTag.visibility = View.GONE
             b.tvVenDueCaption.visibility = View.GONE
             b.tvVenBalance.text = "$0.00"
             b.tvVenBalance.setTextColor(Color.parseColor("#059669"))
             b.tvVenBalance.setBackgroundResource(R.drawable.bg_pill_slate_controls)
-            b.tvVenBalance.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#ECFDF5"))
+            b.tvVenBalance.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(b.root.context, R.color.paid_green_bg))
             b.tvVenBalance.setPadding(18, 4, 18, 4)
             b.btnVenDetailsOrPay.text = "Details"
             b.btnVenDetailsOrPay.setBackgroundResource(R.drawable.bg_product_thumb)
             b.btnVenDetailsOrPay.backgroundTintList = null
-            b.btnVenDetailsOrPay.setTextColor(Color.parseColor("#334155"))
+            b.btnVenDetailsOrPay.setTextColor(androidx.core.content.ContextCompat.getColor(b.root.context, R.color.text_body))
         }
 
         b.btnVenDetailsOrPay.setOnClickListener { onDetailsOrPay(v) }

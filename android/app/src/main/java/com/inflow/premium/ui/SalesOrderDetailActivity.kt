@@ -78,6 +78,8 @@ class SalesOrderDetailActivity : AppCompatActivity() {
     private var labelPrintUrl: String = ""
     private var telegramUrl: String = ""
     private var shareCaption: String = ""
+    private var showInvoiceSignature: Boolean = true
+    private var sigFetchedForBranch: Int? = -999
     private val lines = mutableListOf<OrderLineItem>()
     private var isSaving = false
     // Export JPG is handled by launching InvoicePrintActivity with auto-export flag
@@ -108,7 +110,8 @@ class SalesOrderDetailActivity : AppCompatActivity() {
             bottomScrimView = binding.bottomScrim,
             scrollableView = binding.scrollDetail,
             extraTopDp = 2,
-            extraBottomScrollDp = 140
+            extraBottomScrollDp = 140,
+            keepBottomDockAboveIme = true
         )
         binding.topHeader.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
             val topH = v.height
@@ -180,7 +183,15 @@ class SalesOrderDetailActivity : AppCompatActivity() {
         }
         binding.btnSchemeSelect.setOnClickListener { if (isEditable()) showSchemePicker() }
         binding.btnSelectCustomer.setOnClickListener { if (isEditable()) openCustomerPicker() }
-        binding.tvSelectedCustomer.setOnClickListener { if (isEditable()) openCustomerPicker() }
+        binding.btnAddCustomer.setOnClickListener {
+            if (isEditable()) {
+                openQuickAddCustomerDialog { created ->
+                    applySelectedCustomer(created)
+                    Toast.makeText(this, "Added ${created.name}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        binding.llCustomerSummaryRow.setOnClickListener { if (isEditable()) openCustomerPicker() }
         binding.btnToggleCustEdit.setOnClickListener {
             val isShown = binding.llCustomerEditFields.visibility == View.VISIBLE
             binding.llCustomerEditFields.visibility = if (isShown) View.GONE else View.VISIBLE
@@ -200,6 +211,7 @@ class SalesOrderDetailActivity : AppCompatActivity() {
         binding.btnDockCopy.setOnClickListener { copyCurrentOrder() }
         binding.btnDockPreview.setOnClickListener { openPrintPreview() }
         binding.btnDockExportJpg.setOnClickListener { openExportJpg() }
+        binding.btnActionSignature.setOnClickListener { toggleInvoiceSignature() }
         binding.btnActionShare.setOnClickListener { shareOrder() }
 
         binding.etDeliveryFee.addTextChangedListener(object : TextWatcher {
@@ -220,9 +232,9 @@ class SalesOrderDetailActivity : AppCompatActivity() {
         telegramUrl = ""
         shareCaption = ""
         lines.clear()
-        binding.tvSelectedCustomer.text = "Tap 'Change' to choose customer"
-        binding.tvCustomerAddressSummary.text = ""
-        binding.tvCustomerAddressSummary.visibility = View.GONE
+        binding.tvSelectedCustomer.text = "No customer selected"
+        binding.tvCustomerAddressSummary.text = "Tap Select Customer or Add New below"
+        binding.tvCustomerAddressSummary.visibility = View.VISIBLE
         binding.etContact.setText("")
         binding.etPhone.setText("")
         binding.etAddress.setText("")
@@ -356,8 +368,48 @@ class SalesOrderDetailActivity : AppCompatActivity() {
         binding.btnCallCustomer.visibility = if (phone.isNotBlank()) View.VISIBLE else View.GONE
 
         val addr = binding.etAddress.text?.toString()?.trim().orEmpty()
-        binding.tvCustomerAddressSummary.text = addr
-        binding.tvCustomerAddressSummary.visibility = if (addr.isNotBlank()) View.VISIBLE else View.GONE
+        val hasCust = (customerId != null && customerId != 0) || customerName.isNotBlank()
+        val editable = isEditable()
+
+        if (hasCust) {
+            val parts = customerName.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+            val initials = when {
+                parts.size >= 2 -> "${parts[0].first()}${parts[1].first()}".uppercase(Locale.US)
+                parts.isNotEmpty() -> parts[0].take(2).uppercase(Locale.US)
+                else -> "C"
+            }
+            binding.tvCustomerAvatar.text = initials
+            binding.tvCustomerAvatar.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.pill_teal_soft_bg))
+            binding.tvCustomerAvatar.setTextColor(ContextCompat.getColor(this, R.color.primary))
+            binding.tvSelectedCustomer.text = customerName.ifBlank { "Customer #$customerId" }
+            binding.tvSelectedCustomer.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
+            val subText = listOf(binding.etContact.text?.toString()?.trim().orEmpty(), addr).filter { it.isNotBlank() }.joinToString(" • ")
+            binding.tvCustomerAddressSummary.text = subText.ifBlank { "No address saved" }
+            binding.tvCustomerAddressSummary.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
+            binding.tvCustomerAddressSummary.visibility = View.VISIBLE
+
+            binding.btnSelectCustomer.text = "Change Customer"
+            binding.btnSelectCustomer.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.surface_subtle))
+            binding.btnSelectCustomer.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
+            binding.btnSelectCustomer.iconTint = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.primary))
+            binding.btnSelectCustomer.strokeColor = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.surface_stroke))
+            binding.btnSelectCustomer.strokeWidth = (1f * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        } else {
+            binding.tvCustomerAvatar.text = "👤"
+            binding.tvCustomerAvatar.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.surface_subtle))
+            binding.tvCustomerAvatar.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
+            binding.tvSelectedCustomer.text = "No customer selected"
+            binding.tvSelectedCustomer.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
+            binding.tvCustomerAddressSummary.text = "Tap Select Customer or Add New below"
+            binding.tvCustomerAddressSummary.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
+            binding.tvCustomerAddressSummary.visibility = View.VISIBLE
+
+            binding.btnSelectCustomer.text = "Select Customer"
+            binding.btnSelectCustomer.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#0A6C62"))
+            binding.btnSelectCustomer.setTextColor(Color.WHITE)
+            binding.btnSelectCustomer.iconTint = ColorStateList.valueOf(Color.WHITE)
+            binding.btnSelectCustomer.strokeWidth = 0
+        }
 
         val isCancelled = status.equals("CANCELLED", ignoreCase = true) || status.equals("CANCELED", ignoreCase = true)
         val (badgeLabel, fgRes, bgRes) = when {
@@ -370,12 +422,11 @@ class SalesOrderDetailActivity : AppCompatActivity() {
         binding.tvDetailStatusBadge.backgroundTintList =
             ColorStateList.valueOf(ContextCompat.getColor(this, bgRes))
 
-        val editable = isEditable()
         binding.btnOrderDate.isEnabled = editable
         binding.btnBranchSelect.isEnabled = editable && session.isMainAdmin()
         binding.btnSchemeSelect.isEnabled = editable
-        binding.btnSelectCustomer.visibility = if (editable) View.VISIBLE else View.GONE
-        binding.btnToggleCustEdit.visibility = if (editable) View.VISIBLE else View.GONE
+        binding.llCustomerActionRow.visibility = if (editable) View.VISIBLE else View.GONE
+        binding.btnToggleCustEdit.visibility = if (editable && hasCust) View.VISIBLE else View.GONE
         binding.etContact.isEnabled = editable
         binding.etPhone.isEnabled = editable
         binding.etAddress.isEnabled = editable
@@ -386,6 +437,11 @@ class SalesOrderDetailActivity : AppCompatActivity() {
 
         val canPrintLabel = orderId > 0 && (labelPrintUrl.isNotBlank() || printUrl.isNotBlank())
         binding.btnPrintDeliveryLabel.visibility = if (canPrintLabel) View.VISIBLE else View.GONE
+
+        renderSignatureButton()
+        if (sigFetchedForBranch != (branchId ?: 0)) {
+            syncInvoiceSignatureState()
+        }
 
         when {
             isPaid -> {
@@ -436,6 +492,45 @@ class SalesOrderDetailActivity : AppCompatActivity() {
             lb.tvLineSku.text = line.sku.ifBlank { "#${line.productId}" }
             lb.tvLineName.text = line.productName
             lb.tvLineSubtotal.text = String.format(Locale.US, "$%.2f", line.subtotal)
+            ImageLoader.load(uiScope, session.baseUrl, line.imageUrl, lb.ivLineThumb, lb.ivLineThumbFallback)
+            lb.flLineThumb.setOnClickListener {
+                if (line.imageUrl.isNotBlank()) {
+                    val dp = resources.displayMetrics.density
+                    val frame = android.widget.FrameLayout(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            (260 * dp).toInt()
+                        )
+                        setBackgroundResource(R.drawable.bg_product_thumb)
+                    }
+                    val tvEmpty = TextView(this).apply {
+                        layoutParams = android.widget.FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            android.view.Gravity.CENTER
+                        )
+                        text = "No image"
+                        setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_muted))
+                    }
+                    val ivFull = android.widget.ImageView(this).apply {
+                        layoutParams = android.widget.FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                        setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt())
+                        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                        visibility = View.GONE
+                    }
+                    frame.addView(tvEmpty)
+                    frame.addView(ivFull)
+                    ImageLoader.load(uiScope, session.baseUrl, line.imageUrl, ivFull, tvEmpty)
+                    LiquidGlassDialog.builder(this)
+                        .setTitle(line.productName.ifBlank { line.sku })
+                        .setView(frame)
+                        .setNegativeButton("Close", null)
+                        .show()
+                }
+            }
             lb.etLineQty.setText(formatNumber(line.quantity, 2))
             lb.etLinePrice.setText(formatNumber(line.unitPrice, 4))
             lb.btnLineUom.text = line.uom.ifBlank { line.baseUom }
@@ -451,7 +546,11 @@ class SalesOrderDetailActivity : AppCompatActivity() {
                 lb.tvLinePackHint.visibility = View.GONE
             }
 
+            lb.ivDragHandle.visibility = if (editable) View.VISIBLE else View.GONE
             lb.btnDeleteLine.visibility = if (editable) View.VISIBLE else View.GONE
+            if (editable) {
+                attachLineDragHandle(lb.ivDragHandle, lb.root, line)
+            }
             lb.btnQtyMinus.isEnabled = editable
             lb.btnQtyPlus.isEnabled = editable
             lb.etLineQty.isEnabled = editable
@@ -464,9 +563,12 @@ class SalesOrderDetailActivity : AppCompatActivity() {
             }
 
             lb.btnDeleteLine.setOnClickListener {
-                lines.removeAt(idx)
-                renderLines()
-                recalculateTotals()
+                val curIdx = lines.indexOf(line)
+                if (curIdx >= 0) {
+                    lines.removeAt(curIdx)
+                    renderLines()
+                    recalculateTotals()
+                }
             }
 
             lb.btnQtyMinus.setOnClickListener {
@@ -530,6 +632,108 @@ class SalesOrderDetailActivity : AppCompatActivity() {
             })
 
             binding.llLinesContainer.addView(lb.root)
+        }
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun attachLineDragHandle(
+        handle: View,
+        card: com.google.android.material.card.MaterialCardView,
+        line: OrderLineItem
+    ) {
+        val dp = resources.displayMetrics.density
+        val defaultStroke = ContextCompat.getColor(this, R.color.surface_stroke)
+        val activeStroke = ContextCompat.getColor(this, R.color.primary)
+        val defaultStrokePx = (1f * dp).toInt().coerceAtLeast(1)
+        val activeStrokePx = (1.8f * dp).toInt().coerceAtLeast(2)
+        var startRawY = 0f
+        var dragging = false
+
+        handle.setOnTouchListener { v, event ->
+            val container = binding.llLinesContainer
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    if (lines.size <= 1) return@setOnTouchListener false
+                    dragging = true
+                    startRawY = event.rawY
+                    binding.scrollDetail.requestDisallowInterceptTouchEvent(true)
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                    card.animate().cancel()
+                    card.translationZ = 10f * dp
+                    card.cardElevation = 10f * dp
+                    card.scaleX = 1.02f
+                    card.scaleY = 1.02f
+                    card.alpha = 0.96f
+                    card.strokeColor = activeStroke
+                    card.strokeWidth = activeStrokePx
+                    true
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    if (!dragging) return@setOnTouchListener false
+                    val dy = event.rawY - startRawY
+                    card.translationY = dy
+                    val curIdx = container.indexOfChild(card)
+                    if (curIdx < 0) return@setOnTouchListener true
+                    val cardCenterY = card.top + dy + (card.height / 2f)
+
+                    // Swap upward with previous item
+                    if (curIdx > 0) {
+                        val prevView = container.getChildAt(curIdx - 1)
+                        val prevMid = prevView.top + (prevView.height / 2f)
+                        if (cardCenterY < prevMid) {
+                            val shift = prevView.height + (8f * dp)
+                            java.util.Collections.swap(lines, curIdx, curIdx - 1)
+                            container.removeViewAt(curIdx)
+                            container.addView(card, curIdx - 1)
+                            startRawY -= shift
+                            card.translationY = event.rawY - startRawY
+                            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                            return@setOnTouchListener true
+                        }
+                    }
+
+                    // Swap downward with next item
+                    if (curIdx < container.childCount - 1) {
+                        val nextView = container.getChildAt(curIdx + 1)
+                        val nextMid = nextView.top + (nextView.height / 2f)
+                        if (cardCenterY > nextMid) {
+                            val shift = nextView.height + (8f * dp)
+                            java.util.Collections.swap(lines, curIdx, curIdx + 1)
+                            container.removeViewAt(curIdx)
+                            container.addView(card, curIdx + 1)
+                            startRawY += shift
+                            card.translationY = event.rawY - startRawY
+                            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                            return@setOnTouchListener true
+                        }
+                    }
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    if (!dragging) return@setOnTouchListener false
+                    dragging = false
+                    binding.scrollDetail.requestDisallowInterceptTouchEvent(false)
+                    card.animate()
+                        .translationY(0f)
+                        .translationZ(0f)
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .alpha(1f)
+                        .setDuration(160L)
+                        .withEndAction {
+                            card.cardElevation = 0f
+                            card.strokeColor = defaultStroke
+                            card.strokeWidth = defaultStrokePx
+                        }
+                        .start()
+                    // Keep line reference in sync just in case
+                    if (lines.indexOf(line) >= 0) {
+                        v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                    true
+                }
+                else -> false
+            }
         }
     }
 
@@ -696,74 +900,194 @@ class SalesOrderDetailActivity : AppCompatActivity() {
     }
 
     private fun openCustomerPicker() {
-        val dlg = Dialog(this)
-        val pb = DialogPickerBinding.inflate(layoutInflater)
-        dlg.setContentView(pb.root)
-        dlg.setCancelable(false)
-        dlg.setCanceledOnTouchOutside(false)
-        dlg.setOnKeyListener { d, keyCode, event ->
-            if (event.action == KeyEvent.ACTION_UP &&
-                (keyCode == KeyEvent.KEYCODE_ESCAPE || keyCode == KeyEvent.KEYCODE_BACK)
-            ) {
-                d.dismiss()
-                true
-            } else {
-                false
+        val dp = resources.displayMetrics.density
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((2 * dp).toInt(), 0, (2 * dp).toInt(), 0)
+        }
+        val etSearch = EditText(this).apply {
+            hint = "Search customer name, phone, or address..."
+            isSingleLine = true
+            setBackgroundResource(R.drawable.bg_search_box_clean)
+            setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_primary))
+            setHintTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_muted))
+            textSize = 13.5f
+        }
+        val tvHint = TextView(this).apply {
+            text = "Tap a customer card to select for this order"
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_secondary))
+            textSize = 11.5f
+            setPadding((2 * dp).toInt(), (6 * dp).toInt(), (2 * dp).toInt(), (8 * dp).toInt())
+        }
+        val progress = android.widget.ProgressBar(this).apply {
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt()).apply {
+                gravity = android.view.Gravity.CENTER_HORIZONTAL
+                bottomMargin = (6 * dp).toInt()
             }
         }
-        dlg.window?.setLayout(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        dlg.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-
-        pb.tvPickerTitle.text = "Select Customer"
-        pb.btnPickerQuickAdd.visibility = View.VISIBLE
-        pb.etPickerSearch.hint = "Search customer name or phone..."
-
-        val rows = mutableListOf<CustomerItem>()
-        val pickerAdapter = PickerAdapter { pos ->
-            val c = rows[pos]
-            applySelectedCustomer(c)
-            dlg.dismiss()
+        val listWrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
         }
-        pb.rvPicker.layoutManager = LinearLayoutManager(this)
-        pb.rvPicker.adapter = pickerAdapter
+        val scroll = android.widget.ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (380 * dp).toInt()
+            )
+            addView(listWrap)
+        }
+        root.addView(etSearch)
+        root.addView(tvHint)
+        root.addView(progress)
+        root.addView(scroll)
 
-        pb.btnPickerClose.setOnClickListener { dlg.dismiss() }
-        pb.btnPickerQuickAdd.setOnClickListener {
-            openQuickAddCustomerDialog { created ->
-                applySelectedCustomer(created)
+        val dlg = LiquidGlassDialog.builder(this)
+            .setTitle("Select Customer")
+            .setView(root)
+            .setNegativeButton("Close") { d, _ -> d.dismiss() }
+            .setCancelable(true)
+            .create()
+        attachEscClose(dlg)
+        dlg.setCanceledOnTouchOutside(true)
+
+        fun buildCustomerRow(c: CustomerItem): View {
+            val isSelected = customerId != null && customerId == c.id
+            val card = com.google.android.material.card.MaterialCardView(this).apply {
+                radius = 14f * dp
+                cardElevation = 0f
+                setCardBackgroundColor(
+                    ContextCompat.getColor(
+                        this@SalesOrderDetailActivity,
+                        if (isSelected) R.color.pill_teal_soft_bg else R.color.surface_subtle
+                    )
+                )
+                strokeColor = ContextCompat.getColor(
+                    this@SalesOrderDetailActivity,
+                    if (isSelected) R.color.primary else R.color.surface_stroke
+                )
+                strokeWidth = (if (isSelected) 1.5f else 1f).let { (it * dp).toInt().coerceAtLeast(1) }
+                isClickable = true
+                isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (8 * dp).toInt() }
+            }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding((10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt())
+            }
+            val nameParts = c.name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+            val initials = when {
+                nameParts.size >= 2 -> "${nameParts[0].first()}${nameParts[1].first()}".uppercase(Locale.US)
+                nameParts.isNotEmpty() -> nameParts[0].take(2).uppercase(Locale.US)
+                else -> "C"
+            }
+            val avatar = TextView(this).apply {
+                text = initials
+                gravity = android.view.Gravity.CENTER
+                textSize = 13f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.primary))
+                setBackgroundResource(R.drawable.bg_pill_teal_solid)
+                backgroundTintList = ColorStateList.valueOf(
+                    ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.surface_card)
+                )
+                layoutParams = LinearLayout.LayoutParams((42 * dp).toInt(), (42 * dp).toInt()).apply {
+                    marginEnd = (10 * dp).toInt()
+                }
+            }
+            val infoCol = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            infoCol.addView(TextView(this).apply {
+                text = c.name.ifBlank { "Unnamed Customer" }
+                setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_primary))
+                textSize = 13.5f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            })
+            val phoneLine = if (c.contactName.isNotBlank() && c.phone.isNotBlank()) {
+                "${c.contactName} • ${c.phone}"
+            } else {
+                c.phone.ifBlank { c.contactName.ifBlank { "No phone number" } }
+            }
+            infoCol.addView(TextView(this).apply {
+                text = phoneLine
+                setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.primary))
+                textSize = 11.5f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            if (c.address.isNotBlank()) {
+                infoCol.addView(TextView(this).apply {
+                    text = c.address
+                    setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_secondary))
+                    textSize = 11f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+            }
+            val badge = TextView(this).apply {
+                text = if (isSelected) "✓ Active" else "Select"
+                textSize = 11f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                setBackgroundResource(R.drawable.bg_pill_teal_solid)
+                backgroundTintList = ColorStateList.valueOf(
+                    Color.parseColor(if (isSelected) "#059669" else "#0A6C62")
+                )
+                setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = (8 * dp).toInt() }
+            }
+            row.addView(avatar)
+            row.addView(infoCol)
+            row.addView(badge)
+            card.addView(row)
+            card.setOnClickListener {
+                applySelectedCustomer(c)
                 dlg.dismiss()
             }
+            return card
         }
 
         var job: Job? = null
         fun runSearch(q: String) {
             job?.cancel()
             job = uiScope.launch {
-                pb.progressPicker.visibility = View.VISIBLE
+                progress.visibility = View.VISIBLE
                 try {
                     val branchParam = branchId?.toString() ?: session.selectedBranch
                     val res = api.searchCustomers(q, branchParam)
-                    rows.clear()
-                    rows.addAll(res)
-                    pickerAdapter.setItems(res.map {
-                        Triple(
-                            it.name,
-                            if (it.contactName.isNotBlank()) "${it.contactName} • ${it.phone}" else it.phone,
-                            it.address
-                        )
-                    })
+                    listWrap.removeAllViews()
+                    if (res.isEmpty()) {
+                        listWrap.addView(TextView(this@SalesOrderDetailActivity).apply {
+                            text = "No matching customers found."
+                            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_secondary))
+                            gravity = android.view.Gravity.CENTER
+                            setPadding(0, (24 * dp).toInt(), 0, (24 * dp).toInt())
+                        })
+                    } else {
+                        for (c in res) {
+                            listWrap.addView(buildCustomerRow(c))
+                        }
+                    }
                 } catch (e: Exception) {
                     Toast.makeText(this@SalesOrderDetailActivity, e.message ?: "Search failed", Toast.LENGTH_SHORT).show()
                 } finally {
-                    pb.progressPicker.visibility = View.GONE
+                    progress.visibility = View.GONE
                 }
             }
         }
 
-        pb.etPickerSearch.addTextChangedListener(object : TextWatcher {
+        etSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
@@ -1033,9 +1357,9 @@ class SalesOrderDetailActivity : AppCompatActivity() {
         row.addView(badge)
         card.addView(row)
         card.setOnClickListener {
-            addOrIncrementProduct(p)
-            syncBadge()
-            Toast.makeText(this, "Added ${p.sku}", Toast.LENGTH_SHORT).show()
+            showAddProductQtyUomDialog(p) {
+                syncBadge()
+            }
         }
         return card
     }
@@ -1090,39 +1414,349 @@ class SalesOrderDetailActivity : AppCompatActivity() {
             .setTitle(p.name.ifBlank { p.sku })
             .setView(box)
             .setPositiveButton("Add to SO") { d, _ ->
-                addOrIncrementProduct(p)
-                Toast.makeText(this, "Added ${p.sku}", Toast.LENGTH_SHORT).show()
                 d.dismiss()
+                showAddProductQtyUomDialog(p) {}
             }
             .setNegativeButton("Close", null)
             .show()
     }
 
-    private fun addOrIncrementProduct(p: ProductItem) {
+    private fun showAddProductQtyUomDialog(p: ProductItem, onAdded: () -> Unit) {
+        val dp = resources.displayMetrics.density
+        val baseUom = p.uom.ifBlank { "pcs." }
+        val hasSalesUom = p.salesUom.isNotBlank() &&
+            !p.salesUom.equals(baseUom, ignoreCase = true) &&
+            p.salesUomRatioStd > 0.0
+        val ratio = if (hasSalesUom) p.salesUomRatioStd else 1.0
+        val basePrice = p.schemePricesPcs[pricingSchemeId.toString()] ?: p.pricePerPcs
+
+        var selectedUom = baseUom
+        var selectedQty = 1.0
+
+        fun currentUnitPrice(): Double {
+            return if (hasSalesUom && selectedUom.equals(p.salesUom, ignoreCase = true)) {
+                basePrice * ratio
+            } else {
+                basePrice
+            }
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, (4 * dp).toInt(), 0, (2 * dp).toInt())
+        }
+
+        // Compact Product Info Header
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding((10 * dp).toInt(), (8 * dp).toInt(), (10 * dp).toInt(), (8 * dp).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.surface_subtle))
+                cornerRadius = 12f * dp
+                setStroke((1 * dp).toInt(), ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.surface_stroke))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (12 * dp).toInt() }
+        }
+        val thumb = android.widget.FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams((46 * dp).toInt(), (46 * dp).toInt()).apply {
+                marginEnd = (10 * dp).toInt()
+            }
+            setBackgroundResource(R.drawable.bg_product_thumb)
+        }
+        val ivFallback = android.widget.ImageView(this).apply {
+            layoutParams = android.widget.FrameLayout.LayoutParams((22 * dp).toInt(), (22 * dp).toInt(), android.view.Gravity.CENTER)
+            setImageResource(R.drawable.ic_nav_product)
+            imageTintList = ColorStateList.valueOf(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_muted))
+        }
+        val ivPhoto = android.widget.ImageView(this).apply {
+            layoutParams = android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            visibility = View.GONE
+        }
+        thumb.addView(ivFallback)
+        thumb.addView(ivPhoto)
+        ImageLoader.load(uiScope, session.baseUrl, p.imageUrl, ivPhoto, ivFallback)
+
+        val metaCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        metaCol.addView(TextView(this).apply {
+            text = p.sku.ifBlank { "#${p.id}" }
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.primary))
+            textSize = 11.5f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        })
+        metaCol.addView(TextView(this).apply {
+            text = "Avail: ${formatNumber(p.stockAvailable, 2)} $baseUom" +
+                if (hasSalesUom) " • 1 ${p.salesUom} = ${formatNumber(ratio, 0)} $baseUom" else ""
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_secondary))
+            textSize = 11f
+            maxLines = 2
+        })
+        header.addView(thumb)
+        header.addView(metaCol)
+        root.addView(header)
+
+        // UOM Selector Label + Pills
+        root.addView(TextView(this).apply {
+            text = "UNIT (UOM)"
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_secondary))
+            textSize = 10.5f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = (6 * dp).toInt()
+            }
+        })
+
+        val uomRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = (12 * dp).toInt()
+            }
+        }
+        val uomOptions = if (hasSalesUom) listOf(baseUom, p.salesUom) else listOf(baseUom)
+        val uomButtons = mutableListOf<Pair<String, com.google.android.material.button.MaterialButton>>()
+
+        val tvUnitPrice = TextView(this).apply {
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_secondary))
+            textSize = 11.5f
+        }
+        val tvLineTotal = TextView(this).apply {
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.primary))
+            textSize = 17f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        }
+
+        fun updateSummary() {
+            val unit = currentUnitPrice()
+            tvUnitPrice.text = String.format(Locale.US, "$%.4f / %s", unit, selectedUom)
+            tvLineTotal.text = String.format(Locale.US, "$%.2f", unit * selectedQty)
+        }
+
+        fun styleUomPills() {
+            val activeFg = ContextCompat.getColor(this, R.color.primary)
+            val activeBg = ContextCompat.getColor(this, R.color.pill_teal_soft_bg)
+            val idleFg = ContextCompat.getColor(this, R.color.text_body)
+            val idleBg = ContextCompat.getColor(this, R.color.surface_subtle)
+            val idleStroke = ContextCompat.getColor(this, R.color.surface_stroke)
+            for ((u, b) in uomButtons) {
+                val active = u.equals(selectedUom, ignoreCase = true)
+                b.backgroundTintList = ColorStateList.valueOf(if (active) activeBg else idleBg)
+                b.strokeColor = ColorStateList.valueOf(if (active) activeFg else idleStroke)
+                b.strokeWidth = (if (active) 1.5f else 1f).let { (it * dp).toInt().coerceAtLeast(1) }
+                b.setTextColor(if (active) activeFg else idleFg)
+            }
+        }
+
+        uomOptions.forEachIndexed { i, u ->
+            val btn = com.google.android.material.button.MaterialButton(
+                this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                text = if (hasSalesUom && u.equals(p.salesUom, ignoreCase = true)) {
+                    "$u (${formatNumber(ratio, 0)} $baseUom)"
+                } else {
+                    u
+                }
+                isAllCaps = false
+                textSize = 12f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                cornerRadius = (999 * dp).toInt()
+                insetTop = 0
+                insetBottom = 0
+                minHeight = 0
+                minimumHeight = 0
+                layoutParams = LinearLayout.LayoutParams(0, (38 * dp).toInt(), 1f).apply {
+                    if (i > 0) marginStart = (8 * dp).toInt()
+                }
+                setOnClickListener {
+                    selectedUom = u
+                    styleUomPills()
+                    updateSummary()
+                }
+            }
+            uomButtons.add(u to btn)
+            uomRow.addView(btn)
+        }
+        styleUomPills()
+        root.addView(uomRow)
+
+        // Quantity Label + Stepper / Input
+        root.addView(TextView(this).apply {
+            text = "QUANTITY"
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_secondary))
+            textSize = 10.5f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = (6 * dp).toInt()
+            }
+        })
+
+        val qtyRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = (12 * dp).toInt()
+            }
+        }
+        val etQty = EditText(this).apply {
+            setText("1")
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            gravity = android.view.Gravity.CENTER
+            textSize = 16f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_primary))
+            setBackgroundResource(R.drawable.bg_search_box_clean)
+            layoutParams = LinearLayout.LayoutParams(0, (44 * dp).toInt(), 1f).apply {
+                marginStart = (8 * dp).toInt()
+                marginEnd = (8 * dp).toInt()
+            }
+            selectAll()
+        }
+        val btnMinus = com.google.android.material.button.MaterialButton(
+            this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = "−"
+            textSize = 18f
+            insetTop = 0
+            insetBottom = 0
+            setPadding(0, 0, 0, 0)
+            cornerRadius = (12 * dp).toInt()
+            backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.surface_subtle))
+            strokeColor = ColorStateList.valueOf(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.surface_stroke))
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_primary))
+            layoutParams = LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt())
+            setOnClickListener {
+                val next = (selectedQty - 1.0).coerceAtLeast(1.0)
+                selectedQty = next
+                etQty.setText(formatNumber(next, 2))
+                etQty.setSelection(etQty.text.length)
+                updateSummary()
+            }
+        }
+        val btnPlus = com.google.android.material.button.MaterialButton(
+            this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = "+"
+            textSize = 18f
+            insetTop = 0
+            insetBottom = 0
+            setPadding(0, 0, 0, 0)
+            cornerRadius = (12 * dp).toInt()
+            backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.surface_subtle))
+            strokeColor = ColorStateList.valueOf(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.surface_stroke))
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_primary))
+            layoutParams = LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt())
+            setOnClickListener {
+                val next = selectedQty + 1.0
+                selectedQty = next
+                etQty.setText(formatNumber(next, 2))
+                etQty.setSelection(etQty.text.length)
+                updateSummary()
+            }
+        }
+        etQty.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val v = s?.toString()?.toDoubleOrNull() ?: 0.0
+                selectedQty = if (v > 0.0) v else 0.0
+                updateSummary()
+            }
+        })
+        qtyRow.addView(btnMinus)
+        qtyRow.addView(etQty)
+        qtyRow.addView(btnPlus)
+        root.addView(qtyRow)
+
+        // Live Subtotal Row
+        val summaryCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.pill_teal_soft_bg))
+                cornerRadius = 12f * dp
+            }
+        }
+        val priceCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        priceCol.addView(TextView(this).apply {
+            text = "Unit Price"
+            setTextColor(ContextCompat.getColor(this@SalesOrderDetailActivity, R.color.text_secondary))
+            textSize = 10.5f
+        })
+        priceCol.addView(tvUnitPrice)
+        summaryCard.addView(priceCol)
+        summaryCard.addView(tvLineTotal)
+        root.addView(summaryCard)
+
+        updateSummary()
+
+        val dlg = LiquidGlassDialog.builder(this)
+            .setTitle(p.name.ifBlank { p.sku })
+            .setView(root)
+            .setPositiveButton("Add to SO") { d, _ ->
+                val qty = etQty.text?.toString()?.toDoubleOrNull() ?: selectedQty
+                if (qty <= 0.0) {
+                    Toast.makeText(this, "Enter a quantity greater than 0", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                val unit = currentUnitPrice()
+                addProductWithQtyUom(p, qty, selectedUom, unit)
+                onAdded()
+                Toast.makeText(
+                    this,
+                    "Added ${formatNumber(qty, 2)} $selectedUom of ${p.sku}",
+                    Toast.LENGTH_SHORT
+                ).show()
+                d.dismiss()
+            }
+            .setNegativeButton("Cancel") { d, _ -> d.dismiss() }
+            .setCancelable(true)
+            .create()
+        attachEscClose(dlg)
+        dlg.show()
+    }
+
+    private fun addProductWithQtyUom(p: ProductItem, qty: Double, uom: String, unitPrice: Double) {
         val base = p.uom.ifBlank { "pcs." }
-        val existing = lines.firstOrNull { it.productId == p.id && it.uom.equals(base, ignoreCase = true) }
+        val existing = lines.firstOrNull { it.productId == p.id && it.uom.equals(uom, ignoreCase = true) }
         if (existing != null) {
-            existing.quantity += 1.0
+            existing.quantity += qty
+            existing.unitPrice = unitPrice
         } else {
-            val pcsPrice = p.schemePricesPcs[pricingSchemeId.toString()] ?: p.pricePerPcs
             lines.add(
                 OrderLineItem(
                     productId = p.id,
                     sku = p.sku,
                     productName = p.name,
-                    quantity = 1.0,
-                    uom = base,
+                    quantity = qty,
+                    uom = uom,
                     baseUom = base,
                     salesUom = p.salesUom,
                     salesUomRatioStd = p.salesUomRatioStd,
-                    unitPrice = pcsPrice,
+                    unitPrice = unitPrice,
                     pricingSchemeId = pricingSchemeId,
-                    schemePricesPcs = p.schemePricesPcs
+                    schemePricesPcs = p.schemePricesPcs,
+                    imageUrl = p.imageUrl
                 )
             )
         }
         renderLines()
         recalculateTotals()
+    }
+
+    private fun addOrIncrementProduct(p: ProductItem) {
+        val base = p.uom.ifBlank { "pcs." }
+        val pcsPrice = p.schemePricesPcs[pricingSchemeId.toString()] ?: p.pricePerPcs
+        addProductWithQtyUom(p, 1.0, base, pcsPrice)
     }
 
     private fun showPaymentMethodDialog() {
@@ -1277,6 +1911,69 @@ class SalesOrderDetailActivity : AppCompatActivity() {
         dlg.show()
     }
 
+    private fun renderSignatureButton() {
+        val btn = binding.btnActionSignature
+        if (showInvoiceSignature) {
+            val activeColor = ContextCompat.getColor(this, R.color.primary)
+            val bgColor = ContextCompat.getColor(this, R.color.pill_teal_soft_bg)
+            btn.backgroundTintList = ColorStateList.valueOf(bgColor)
+            btn.strokeColor = ColorStateList.valueOf(activeColor)
+            btn.setTextColor(activeColor)
+            btn.iconTint = ColorStateList.valueOf(activeColor)
+            btn.text = "Sig"
+            btn.alpha = 1f
+        } else {
+            val mutedColor = ContextCompat.getColor(this, R.color.text_secondary)
+            val bgColor = ContextCompat.getColor(this, R.color.surface_card)
+            val strokeColor = ContextCompat.getColor(this, R.color.surface_stroke)
+            btn.backgroundTintList = ColorStateList.valueOf(bgColor)
+            btn.strokeColor = ColorStateList.valueOf(strokeColor)
+            btn.setTextColor(mutedColor)
+            btn.iconTint = ColorStateList.valueOf(mutedColor)
+            btn.text = "Sig"
+            btn.alpha = 0.72f
+        }
+    }
+
+    private fun syncInvoiceSignatureState() {
+        val targetBranch = branchId ?: 0
+        sigFetchedForBranch = targetBranch
+        uiScope.launch {
+            try {
+                showInvoiceSignature = api.getInvoiceShowSignature(if (targetBranch > 0) targetBranch else null)
+                renderSignatureButton()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun toggleInvoiceSignature() {
+        val next = !showInvoiceSignature
+        showInvoiceSignature = next
+        renderSignatureButton()
+        val targetBranch = branchId?.takeIf { it > 0 }
+        uiScope.launch {
+            try {
+                val saved = api.setInvoiceShowSignature(next, targetBranch)
+                showInvoiceSignature = saved
+                renderSignatureButton()
+                Toast.makeText(
+                    this@SalesOrderDetailActivity,
+                    if (saved) "Signature: Shown on invoice" else "Signature: Hidden on invoice",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } catch (e: Exception) {
+                showInvoiceSignature = !next
+                renderSignatureButton()
+                Toast.makeText(
+                    this@SalesOrderDetailActivity,
+                    e.message ?: "Could not update signature setting",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
     private fun openPrintPreview() {
         if (orderId <= 0 || printUrl.isBlank()) {
             Toast.makeText(this, "Save the order first to preview", Toast.LENGTH_SHORT).show()
@@ -1288,6 +1985,8 @@ class SalesOrderDetailActivity : AppCompatActivity() {
                 .putExtra(InvoicePrintActivity.EXTRA_PRINT_URL, printUrl)
                 .putExtra(InvoicePrintActivity.EXTRA_TELEGRAM_URL, telegramUrl)
                 .putExtra(InvoicePrintActivity.EXTRA_SHARE_CAPTION, shareCaption)
+                .putExtra(InvoicePrintActivity.EXTRA_BRANCH_ID, branchId ?: 0)
+                .putExtra(InvoicePrintActivity.EXTRA_SHOW_SIGNATURE, showInvoiceSignature)
         )
     }
 
@@ -1306,6 +2005,8 @@ class SalesOrderDetailActivity : AppCompatActivity() {
             putExtra(InvoicePrintActivity.EXTRA_SHARE_CAPTION, shareCaption)
             putExtra(InvoicePrintActivity.EXTRA_TITLE, "Exporting • $orderNumber")
             putExtra(InvoicePrintActivity.EXTRA_AUTO_EXPORT_JPG, true)
+            putExtra(InvoicePrintActivity.EXTRA_BRANCH_ID, branchId ?: 0)
+            putExtra(InvoicePrintActivity.EXTRA_SHOW_SIGNATURE, showInvoiceSignature)
         }
         startActivity(intent)
     }
@@ -1343,12 +2044,15 @@ class SalesOrderDetailActivity : AppCompatActivity() {
             putExtra(InvoicePrintActivity.EXTRA_SHARE_CAPTION, shareCaption)
             putExtra(InvoicePrintActivity.EXTRA_TITLE, "Share • $orderNumber")
             putExtra(InvoicePrintActivity.EXTRA_AUTO_SHARE_JPG, true)
+            putExtra(InvoicePrintActivity.EXTRA_BRANCH_ID, branchId ?: 0)
+            putExtra(InvoicePrintActivity.EXTRA_SHOW_SIGNATURE, showInvoiceSignature)
         }
         startActivity(intent)
     }
 
     private fun setBusy(busy: Boolean) {
         binding.progressDetail.visibility = if (busy) View.VISIBLE else View.GONE
+        binding.btnActionSignature.isEnabled = !busy
         binding.btnActionShare.isEnabled = !busy
         binding.btnActionLeft.isEnabled = !busy
         binding.btnActionRight.isEnabled = !busy

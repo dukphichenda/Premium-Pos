@@ -176,7 +176,7 @@ class StockTransferDetailActivity : AppCompatActivity() {
         if (isCompleted()) {
             binding.tvTrfDetStatusBadge.text = "✓ COMPLETED"
             binding.tvTrfDetStatusBadge.setTextColor(Color.parseColor("#047857"))
-            binding.tvTrfDetStatusBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#DCFCE7"))
+            binding.tvTrfDetStatusBadge.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(this, R.color.paid_green_bg))
             binding.llTrfAddItemControls.visibility = View.GONE
             binding.btnTrfClearAll.visibility = View.GONE
             binding.llTrfBottomActions.visibility = View.GONE
@@ -184,7 +184,7 @@ class StockTransferDetailActivity : AppCompatActivity() {
         } else {
             binding.tvTrfDetStatusBadge.text = "✏️ DRAFT"
             binding.tvTrfDetStatusBadge.setTextColor(Color.parseColor("#B45309"))
-            binding.tvTrfDetStatusBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#FEF3C7"))
+            binding.tvTrfDetStatusBadge.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(this, R.color.card_amber_bg))
             binding.llTrfAddItemControls.visibility = View.VISIBLE
             binding.btnTrfClearAll.visibility = View.VISIBLE
             binding.llTrfBottomActions.visibility = View.VISIBLE
@@ -488,7 +488,7 @@ class StockTransferDetailActivity : AppCompatActivity() {
                 val tvUom = TextView(this).apply {
                     text = ln.uom
                     setBackgroundResource(R.drawable.bg_pill_slate_controls)
-                    backgroundTintList = ColorStateList.valueOf(Color.parseColor("#E0F2FE"))
+                    backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(this@StockTransferDetailActivity, R.color.pill_sky_bg))
                     setTextColor(Color.parseColor("#0284C7"))
                     textSize = 11.5f
                     setTypeface(null, android.graphics.Typeface.BOLD)

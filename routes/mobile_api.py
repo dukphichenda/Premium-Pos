@@ -4278,6 +4278,67 @@ def mobile_settings_save_invoice():
     return jsonify({'success': True, 'message': 'Invoice settings updated'})
 
 
+@mobile_api_bp.route('/api/mobile/invoice/signature', methods=['GET', 'POST'])
+@mobile_auth_required
+def mobile_invoice_signature():
+    """Get or toggle invoice show_signature flag for a branch or HQ."""
+    import json
+    try:
+        if request.method == 'GET':
+            branch_id = (request.args.get('branch_id') or '').strip()
+            branch = None
+            if branch_id and branch_id not in ('0', 'null', 'None', 'main', 'hq'):
+                branch = query_one("SELECT id, is_main, settings_json FROM branches WHERE id = %s", (branch_id,))
+            if branch and not branch.get('is_main'):
+                b_set = branch.get('settings_json')
+                if isinstance(b_set, str):
+                    try:
+                        b_set = json.loads(b_set) if b_set else {}
+                    except Exception:
+                        b_set = {}
+                elif not isinstance(b_set, dict):
+                    b_set = {}
+                if 'show_signature' in b_set:
+                    return jsonify({'success': True, 'show_signature': bool(b_set['show_signature']), 'is_branch': True, 'branch_id': branch['id']})
+            inv = query_one("SELECT COALESCE(show_signature, TRUE) AS show_signature FROM invoice_settings LIMIT 1")
+            return jsonify({
+                'success': True,
+                'show_signature': bool(inv.get('show_signature', True)) if inv else True,
+                'is_branch': bool(branch and not branch.get('is_main')),
+                'branch_id': branch['id'] if (branch and not branch.get('is_main')) else None,
+            })
+
+        data = request.get_json(silent=True) or {}
+        show_sig = data.get('show_signature')
+        is_show = show_sig in (True, 'true', 'True', '1', 'on', 1)
+        branch_id = str(data.get('branch_id') or '').strip()
+        branch = None
+        if branch_id and branch_id not in ('0', 'null', 'None', 'main', 'hq'):
+            branch = query_one("SELECT id, is_main, settings_json FROM branches WHERE id = %s", (branch_id,))
+        if branch and not branch.get('is_main'):
+            b_set = branch.get('settings_json')
+            if isinstance(b_set, str):
+                try:
+                    b_set = json.loads(b_set) if b_set else {}
+                except Exception:
+                    b_set = {}
+            elif not isinstance(b_set, dict):
+                b_set = {}
+            b_set['show_signature'] = is_show
+            execute(
+                "UPDATE branches SET settings_json = %s, updated_at = CURRENT_TIMESTAMP WHERE id = %s",
+                (json.dumps(b_set), branch['id'])
+            )
+            return jsonify({'success': True, 'is_branch': True, 'branch_id': branch['id'], 'show_signature': is_show})
+        execute(
+            "UPDATE invoice_settings SET show_signature = %s, updated_at = CURRENT_TIMESTAMP WHERE id = (SELECT id FROM invoice_settings LIMIT 1);",
+            (is_show,)
+        )
+        return jsonify({'success': True, 'is_branch': False, 'branch_id': None, 'show_signature': is_show})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
 @mobile_api_bp.route('/api/mobile/settings/users/<int:uid>/toggle', methods=['POST'])
 @mobile_auth_required
 def mobile_settings_toggle_user(uid):

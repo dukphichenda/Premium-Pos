@@ -214,29 +214,29 @@ class PurchaseOrderDetailActivity : AppCompatActivity() {
         val isPaid = paymentStatus == "PAID"
 
         binding.tvPoStepPurchase.text = "Purchase (${lines.size})"
-        binding.tvPoStepReceive.text = if (isFulfilled) "✓ Receive (100%)" else "Pending Receive"
+        binding.tvPoStepReceive.text = if (isFulfilled) "âœ“ Receive (100%)" else "Pending Receive"
 
-        binding.tvPoDetailFulfillBadge.text = "${status.lowercase(Locale.US).replaceFirstChar { it.uppercaseChar() }} ⌄"
+        binding.tvPoDetailFulfillBadge.text = "${status.lowercase(Locale.US).replaceFirstChar { it.uppercaseChar() }} âŒ„"
         if (isFulfilled) {
             binding.tvPoDetailFulfillBadge.setTextColor(Color.parseColor("#047857"))
-            binding.tvPoDetailFulfillBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#DCFCE7"))
+            binding.tvPoDetailFulfillBadge.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.paid_green_bg))
         } else {
             binding.tvPoDetailFulfillBadge.setTextColor(Color.parseColor("#92400E"))
-            binding.tvPoDetailFulfillBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#FEF3C7"))
+            binding.tvPoDetailFulfillBadge.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.card_amber_bg))
         }
 
-        binding.tvPoDetailPayBadge.text = "${paymentStatus.lowercase(Locale.US).replaceFirstChar { it.uppercaseChar() }} ⌄"
+        binding.tvPoDetailPayBadge.text = "${paymentStatus.lowercase(Locale.US).replaceFirstChar { it.uppercaseChar() }} âŒ„"
         if (isPaid) {
             binding.tvPoDetailPayBadge.setTextColor(Color.parseColor("#059669"))
-            binding.tvPoDetailPayBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#DCFCE7"))
+            binding.tvPoDetailPayBadge.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.paid_green_bg))
         } else {
             binding.tvPoDetailPayBadge.setTextColor(Color.parseColor("#B45309"))
-            binding.tvPoDetailPayBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#FEF3C7"))
+            binding.tvPoDetailPayBadge.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.card_amber_bg))
         }
 
-        binding.tvPoOrderedOn.text = "${orderDateDisplay.ifBlank { "Select Date" }} ⌄"
-        binding.tvPoVendorName.text = "${vendorName.ifBlank { "Select Vendor" }} ⌄"
-        binding.tvPoLocationBox.text = "📍 ${locationName.ifBlank { "Main Warehouse" }} ⌄"
+        binding.tvPoOrderedOn.text = "${orderDateDisplay.ifBlank { "Select Date" }} âŒ„"
+        binding.tvPoVendorName.text = "${vendorName.ifBlank { "Select Vendor" }} âŒ„"
+        binding.tvPoLocationBox.text = "ðŸ“ ${locationName.ifBlank { "Main Warehouse" }} âŒ„"
     }
 
     private fun renderLinesAndTotals() {
@@ -262,7 +262,7 @@ class PurchaseOrderDetailActivity : AppCompatActivity() {
             lb.tvPoLineName.text = line.productName.ifBlank { line.sku }
             lb.tvPoLineSku.text = line.sku.ifBlank { "Tap to edit qty / cost" }
             lb.tvPoLineSubtotal.text = "$${moneyFmt.format(line.subtotal)}"
-            lb.tvPoLineQty.text = "${qtyFmt.format(line.quantity)} ${line.uom} ✎"
+            lb.tvPoLineQty.text = "${qtyFmt.format(line.quantity)} ${line.uom} âœŽ"
             lb.tvPoLineUnitCost.text = "@ $${moneyFmt.format(line.unitPrice)} / ${line.uom}"
             ImageLoader.load(uiScope, session.baseUrl, line.imageUrl, lb.ivPoLineThumb, lb.ivPoLineIcon)
             lb.root.setOnClickListener { showEditLineDialog(idx) }
@@ -517,8 +517,8 @@ class PurchaseOrderDetailActivity : AppCompatActivity() {
             return
         }
         val options = arrayOf(
-            "📄 Export as PDF (Print / Save PDF)",
-            "📊 Export as Excel (.xlsx)"
+            "ðŸ“„ Export as PDF (Print / Save PDF)",
+            "ðŸ“Š Export as Excel (.xlsx)"
         )
         LiquidGlassDialog.builder(this)
             .setTitle("Export $poNumber")
@@ -542,7 +542,7 @@ class PurchaseOrderDetailActivity : AppCompatActivity() {
             Intent(this, InvoicePrintActivity::class.java)
                 .putExtra(InvoicePrintActivity.EXTRA_ORDER_NUMBER, poNumber)
                 .putExtra(InvoicePrintActivity.EXTRA_PRINT_URL, pdfUrl)
-                .putExtra(InvoicePrintActivity.EXTRA_TITLE, "PO PDF • $poNumber")
+                .putExtra(InvoicePrintActivity.EXTRA_TITLE, "PO PDF â€¢ $poNumber")
                 .putExtra(InvoicePrintActivity.EXTRA_PRINT_BTN_TEXT, "Save / Print PDF")
         )
     }
@@ -711,7 +711,7 @@ class PurchaseOrderDetailActivity : AppCompatActivity() {
             setTypeface(null, Typeface.BOLD)
         })
         infoCol.addView(TextView(this).apply {
-            text = "${p.sku}  •  Avail: ${qtyFmt.format(p.stockAvailable)} ${p.uom}"
+            text = "${p.sku}  â€¢  Avail: ${qtyFmt.format(p.stockAvailable)} ${p.uom}"
             setTextColor(ContextCompat.getColor(this@PurchaseOrderDetailActivity, R.color.text_secondary))
             textSize = 11.5f
         })
@@ -729,7 +729,7 @@ class PurchaseOrderDetailActivity : AppCompatActivity() {
         fun syncBadge() {
             val existing = lines.firstOrNull { it.productId == p.id && p.id > 0 }
             if (existing != null) {
-                badge.text = "✓ ${qtyFmt.format(existing.quantity)}"
+                badge.text = "âœ“ ${qtyFmt.format(existing.quantity)}"
                 badge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#059669"))
                 badge.setTextColor(Color.WHITE)
                 card.strokeColor = Color.parseColor("#0A6C62")

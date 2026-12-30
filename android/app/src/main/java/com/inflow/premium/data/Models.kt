@@ -83,7 +83,8 @@ data class OrderLineItem(
     var unitPrice: Double = 0.0,
     var discountPercent: Double = 0.0,
     var pricingSchemeId: Int = 100,
-    var schemePricesPcs: Map<String, Double> = emptyMap()
+    var schemePricesPcs: Map<String, Double> = emptyMap(),
+    val imageUrl: String = ""
 ) {
     val subtotal: Double
         get() = (quantity * unitPrice) * (1.0 - (discountPercent / 100.0))

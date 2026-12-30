@@ -37,7 +37,8 @@ object EdgeToEdgeHelper {
         scrollableView: View? = null,
         fabView: View? = null,
         extraTopDp: Int = 8,
-        extraBottomScrollDp: Int = 100
+        extraBottomScrollDp: Int = 100,
+        keepBottomDockAboveIme: Boolean = false
     ) {
         val window = activity.window
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -71,7 +72,14 @@ object EdgeToEdgeHelper {
             val fLoc = IntArray(2)
             sv.getLocationOnScreen(svLoc)
             focused.getLocationOnScreen(fLoc)
-            val visibleBottom = svLoc[1] + sv.height - dp(18)
+            val dockClearance = if (keepBottomDockAboveIme && lastImeBottom > 0) {
+                val dock = bottomNavContainer
+                val dockVisibleH = if (dock != null && dock.height > 0) (dock.height - dock.paddingBottom).coerceAtLeast(dp(84)) else dp(104)
+                dockVisibleH + dp(12)
+            } else {
+                dp(18)
+            }
+            val visibleBottom = svLoc[1] + sv.height - dockClearance
             val visibleTop = svLoc[1] + sv.paddingTop + dp(12)
             val focusedBottom = fLoc[1] + focused.height
             val focusedTop = fLoc[1]
@@ -149,22 +157,49 @@ object EdgeToEdgeHelper {
             )
 
             bottomNavContainer?.let { dock ->
-                dock.visibility = if (isImeVisible) View.GONE else View.VISIBLE
-                dock.setPadding(
-                    dock.paddingLeft,
-                    dock.paddingTop,
-                    dock.paddingRight,
-                    (bottomInset * 0.85f).toInt() + dp(12)
-                )
+                if (keepBottomDockAboveIme) {
+                    dock.visibility = View.VISIBLE
+                    dock.setPadding(
+                        dock.paddingLeft,
+                        dock.paddingTop,
+                        dock.paddingRight,
+                        if (isImeVisible) imeBottom + dp(6) else (bottomInset * 0.85f).toInt() + dp(12)
+                    )
+                } else {
+                    dock.visibility = if (isImeVisible) View.GONE else View.VISIBLE
+                    dock.setPadding(
+                        dock.paddingLeft,
+                        dock.paddingTop,
+                        dock.paddingRight,
+                        (bottomInset * 0.85f).toInt() + dp(12)
+                    )
+                }
             }
 
             bottomScrimView?.let { v ->
-                v.visibility = if (isImeVisible) View.GONE else View.VISIBLE
-                val lp = v.layoutParams
-                val targetH = bottomInset + dp(104)
-                if (lp.height != targetH) {
-                    lp.height = targetH
-                    v.layoutParams = lp
+                if (keepBottomDockAboveIme) {
+                    v.visibility = View.VISIBLE
+                    val lp = v.layoutParams
+                    val dockVisibleH = bottomNavContainer?.let { d ->
+                        if (d.height > 0) (d.height - d.paddingBottom).coerceAtLeast(dp(84)) else dp(104)
+                    } ?: dp(104)
+                    val targetH = if (isImeVisible) {
+                        imeBottom + dockVisibleH + dp(18)
+                    } else {
+                        bottomInset + dp(104)
+                    }
+                    if (lp.height != targetH) {
+                        lp.height = targetH
+                        v.layoutParams = lp
+                    }
+                } else {
+                    v.visibility = if (isImeVisible) View.GONE else View.VISIBLE
+                    val lp = v.layoutParams
+                    val targetH = bottomInset + dp(104)
+                    if (lp.height != targetH) {
+                        lp.height = targetH
+                        v.layoutParams = lp
+                    }
                 }
             }
 
@@ -175,7 +210,18 @@ object EdgeToEdgeHelper {
                     lp.bottomMargin = targetMarginBottom
                     sv.layoutParams = lp
                 }
-                val targetScrollPadBottom = if (isImeVisible) dp(24) else bottomInset + dp(extraBottomScrollDp)
+                val targetScrollPadBottom = if (isImeVisible) {
+                    if (keepBottomDockAboveIme) {
+                        val dockVisibleH = bottomNavContainer?.let { d ->
+                            if (d.height > 0) (d.height - d.paddingBottom).coerceAtLeast(dp(84)) else dp(104)
+                        } ?: dp(104)
+                        dockVisibleH + dp(16)
+                    } else {
+                        dp(24)
+                    }
+                } else {
+                    bottomInset + dp(extraBottomScrollDp)
+                }
                 sv.setPadding(
                     sv.paddingLeft,
                     if (topContentView == null) topInset + dp(extraTopDp) else sv.paddingTop,

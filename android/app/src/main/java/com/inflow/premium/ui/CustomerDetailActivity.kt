@@ -51,7 +51,7 @@ class CustomerDetailActivity : AppCompatActivity() {
         customerId = intent.getIntExtra(EXTRA_CUSTOMER_ID, 0)
         val initialName = intent.getStringExtra(EXTRA_CUSTOMER_NAME).orEmpty()
         if (initialName.isNotBlank()) {
-            binding.tvCustDetHeaderName.text = "$initialName •"
+            binding.tvCustDetHeaderName.text = "$initialName â€¢"
             binding.tvCustDetFullName.text = initialName
         }
 
@@ -146,16 +146,16 @@ class CustomerDetailActivity : AppCompatActivity() {
         customerPhone = d.phone
         customerEmail = d.email
 
-        binding.tvCustDetHeaderName.text = "${d.name} •"
+        binding.tvCustDetHeaderName.text = "${d.name} â€¢"
         binding.tvCustDetFullName.text = d.contactName.ifBlank { d.name }
-        binding.tvCustDetStatus.text = if (d.isActive) "• Active Customer" else "• Inactive"
+        binding.tvCustDetStatus.text = if (d.isActive) "â€¢ Active Customer" else "â€¢ Inactive"
         binding.tvCustDetSince.text = buildString {
-            if (d.createdAt.isNotBlank()) append("Since: ${d.createdAt} • ")
+            if (d.createdAt.isNotBlank()) append("Since: ${d.createdAt} â€¢ ")
             append(d.branchName)
         }
         binding.tvCustDetOpenBal.text = "$${moneyFmt.format(d.openBalance)}"
-        binding.btnCustCall.text = if (d.phone.isNotBlank()) "📞 ${d.phone}" else "📞 No phone"
-        binding.btnCustEmail.text = if (d.email.isNotBlank()) "✉ ${d.email}" else "✉ No email"
+        binding.btnCustCall.text = if (d.phone.isNotBlank()) "ðŸ“ž ${d.phone}" else "ðŸ“ž No phone"
+        binding.btnCustEmail.text = if (d.email.isNotBlank()) "âœ‰ ${d.email}" else "âœ‰ No email"
 
         binding.tvCustDetScheme.text = d.pricingSchemeName
         binding.tvCustDetTerms.text = d.paymentTerms
@@ -174,13 +174,13 @@ class CustomerDetailActivity : AppCompatActivity() {
             ob.tvCustOrderBadge.text = if (isPaid) "PAID" else "OPEN"
             if (isPaid) {
                 ob.tvCustOrderBadge.setTextColor(Color.parseColor("#059669"))
-                ob.tvCustOrderBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#DCFCE7"))
+                ob.tvCustOrderBadge.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(this, R.color.paid_green_bg))
             } else {
-                ob.tvCustOrderBadge.setTextColor(Color.parseColor("#EA580C"))
-                ob.tvCustOrderBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#FFF7ED"))
+                ob.tvCustOrderBadge.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.open_orange))
+                ob.tvCustOrderBadge.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(this, R.color.open_orange_bg))
             }
             ob.tvCustOrderItems.text = o.itemsSummary.ifBlank { "Sales Order" }
-            ob.tvCustOrderMeta.text = "Qty: ${qtyFmt.format(o.totalQty)} • ${o.locationName}"
+            ob.tvCustOrderMeta.text = "Qty: ${qtyFmt.format(o.totalQty)} â€¢ ${o.locationName}"
             ob.tvCustOrderTotal.text = "Total: $${moneyFmt.format(o.totalAmount)}"
             ob.root.setOnClickListener {
                 startActivity(

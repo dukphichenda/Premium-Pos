@@ -142,13 +142,15 @@ class StockAdjustmentsActivity : AppCompatActivity() {
             binding.tabAdjDraft to "draft",
             binding.tabAdjCompleted to "completed"
         )
+        val activeFg = androidx.core.content.ContextCompat.getColor(this, R.color.text_primary)
+        val idleFg = androidx.core.content.ContextCompat.getColor(this, R.color.text_secondary)
         for ((tv, key) in tabs) {
             if (currentStatus == key) {
                 tv.setBackgroundResource(R.drawable.bg_floating_top_capsule)
-                tv.setTextColor(Color.parseColor("#0F172A"))
+                tv.setTextColor(activeFg)
             } else {
                 tv.background = null
-                tv.setTextColor(Color.parseColor("#64748B"))
+                tv.setTextColor(idleFg)
             }
         }
     }
@@ -251,18 +253,23 @@ class StockAdjustmentsAdapter(
         b.tvAdjReasonChip.text = adj.reason.ifBlank { "Correction" }
         b.tvAdjItemCountChip.text = "${adj.itemCount} items"
 
+        val ctx = b.root.context
         if (isDraft) {
             b.tvAdjStatusBadge.text = "DRAFT"
-            b.tvAdjStatusBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#FEF3C7"))
-            b.tvAdjStatusBadge.setTextColor(Color.parseColor("#B45309"))
-            b.tvAdjItemCountChip.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#FEF3C7"))
-            b.tvAdjItemCountChip.setTextColor(Color.parseColor("#B45309"))
+            val bg = androidx.core.content.ContextCompat.getColor(ctx, R.color.card_amber_bg)
+            val fg = androidx.core.content.ContextCompat.getColor(ctx, R.color.open_orange)
+            b.tvAdjStatusBadge.backgroundTintList = ColorStateList.valueOf(bg)
+            b.tvAdjStatusBadge.setTextColor(fg)
+            b.tvAdjItemCountChip.backgroundTintList = ColorStateList.valueOf(bg)
+            b.tvAdjItemCountChip.setTextColor(fg)
         } else {
             b.tvAdjStatusBadge.text = "DONE"
-            b.tvAdjStatusBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#DCFCE7"))
-            b.tvAdjStatusBadge.setTextColor(Color.parseColor("#047857"))
-            b.tvAdjItemCountChip.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#ECFDF5"))
-            b.tvAdjItemCountChip.setTextColor(Color.parseColor("#047857"))
+            val bg = androidx.core.content.ContextCompat.getColor(ctx, R.color.paid_green_bg)
+            val fg = androidx.core.content.ContextCompat.getColor(ctx, R.color.paid_green)
+            b.tvAdjStatusBadge.backgroundTintList = ColorStateList.valueOf(bg)
+            b.tvAdjStatusBadge.setTextColor(fg)
+            b.tvAdjItemCountChip.backgroundTintList = ColorStateList.valueOf(bg)
+            b.tvAdjItemCountChip.setTextColor(fg)
         }
 
         b.cardAdjRow.setOnClickListener { onOpen(adj) }

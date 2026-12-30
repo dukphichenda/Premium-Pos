@@ -283,8 +283,8 @@ class ReportActivity : AppCompatActivity() {
             cb.flReportIconBg.backgroundTintList = ColorStateList.valueOf(Color.parseColor(m.iconBgHex))
             cb.ivReportIcon.imageTintList = ColorStateList.valueOf(Color.parseColor(m.iconTintHex))
             cb.tvReportMetricBadge.text = m.categoryTag
-            cb.tvReportMetricBadge.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#F1F5F9"))
-            cb.tvReportMetricBadge.setTextColor(Color.parseColor("#334155"))
+            cb.tvReportMetricBadge.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(this, R.color.surface_subtle))
+            cb.tvReportMetricBadge.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.text_body))
             cb.tvReportSubMeta.text = "${m.subTag}   •   ${m.actionText}"
             cb.root.setOnClickListener { m.onOpen() }
             binding.llReportCards.addView(cb.root)

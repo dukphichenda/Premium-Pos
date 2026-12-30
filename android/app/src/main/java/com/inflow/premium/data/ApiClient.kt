@@ -165,7 +165,8 @@ class ApiClient(private val session: SessionManager) {
                     unitPrice = l.optDouble("unit_price", 0.0),
                     discountPercent = l.optDouble("discount_percent", 0.0),
                     pricingSchemeId = l.optInt("pricing_scheme_id", 100),
-                    schemePricesPcs = parseDoubleMap(l.optJSONObject("scheme_prices_pcs"))
+                    schemePricesPcs = parseDoubleMap(l.optJSONObject("scheme_prices_pcs")),
+                    imageUrl = l.optString("product_image_url", l.optString("image_url", ""))
                 )
             )
         }
@@ -1902,6 +1903,21 @@ class ApiClient(private val session: SessionManager) {
         }
         val json = requestJson("POST", "/api/mobile/settings/invoice", body = body)
         return json.optString("message", "Saved")
+    }
+
+    suspend fun getInvoiceShowSignature(branchId: Int? = null): Boolean {
+        val q = if (branchId != null && branchId > 0) mapOf("branch_id" to branchId.toString()) else emptyMap()
+        val json = requestJson("GET", "/api/mobile/invoice/signature", query = q)
+        return json.optBoolean("show_signature", true)
+    }
+
+    suspend fun setInvoiceShowSignature(show: Boolean, branchId: Int? = null): Boolean {
+        val body = JSONObject().put("show_signature", show)
+        if (branchId != null && branchId > 0) {
+            body.put("branch_id", branchId)
+        }
+        val json = requestJson("POST", "/api/mobile/invoice/signature", body = body)
+        return json.optBoolean("show_signature", show)
     }
 
     suspend fun toggleUserActive(uid: Int): Pair<Boolean, String> {

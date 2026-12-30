@@ -227,21 +227,21 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
         lines.addAll(d.lines)
 
         binding.tvAdjDetailNumber.text = adjustmentNumber
-        binding.btnAdjLocation.text = "📍 ${locationName.ifBlank { "Select Warehouse" }} ⌄"
-        binding.btnAdjDate.text = "📅 $adjustmentDateDisplay"
+        binding.btnAdjLocation.text = "ðŸ“ ${locationName.ifBlank { "Select Warehouse" }} âŒ„"
+        binding.btnAdjDate.text = "ðŸ“… $adjustmentDateDisplay"
         binding.tvAdjAuditor.text = auditor.ifBlank { "-" }
         binding.tvAdjRefDoc.text = refDoc.ifBlank { "-" }
         binding.tvAdjAuditDept.text = auditDept.ifBlank { "-" }
 
         val completed = isCompleted()
-        binding.btnAdjReason.text = if (completed) reason else "$reason ⌄"
+        binding.btnAdjReason.text = if (completed) reason else "$reason âŒ„"
 
         val prodCountLabel = if (totalActiveProducts > 0) " ($totalActiveProducts)" else ""
-        binding.btnAddAllProducts.text = "📦 Add All Products$prodCountLabel"
+        binding.btnAddAllProducts.text = "ðŸ“¦ Add All Products$prodCountLabel"
 
         if (completed) {
-            binding.tvAdjDetStatusPill.text = "✓ COMPLETED"
-            binding.tvAdjDetStatusPill.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#DCFCE7"))
+            binding.tvAdjDetStatusPill.text = "âœ“ COMPLETED"
+            binding.tvAdjDetStatusPill.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(this, R.color.paid_green_bg))
             binding.tvAdjDetStatusPill.setTextColor(Color.parseColor("#047857"))
             binding.btnToggleCustomFields.visibility = View.GONE
             showCustomFieldsPanel = true
@@ -263,8 +263,8 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
             binding.btnAdjPrintWeb.visibility = View.VISIBLE
             binding.cardAdjActionsDock.visibility = View.GONE
         } else {
-            binding.tvAdjDetStatusPill.text = if (adjustmentId == 0) "NEW" else "✏️ DRAFT"
-            binding.tvAdjDetStatusPill.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#FEF3C7"))
+            binding.tvAdjDetStatusPill.text = if (adjustmentId == 0) "NEW" else "âœï¸ DRAFT"
+            binding.tvAdjDetStatusPill.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(this, R.color.card_amber_bg))
             binding.tvAdjDetStatusPill.setTextColor(Color.parseColor("#B45309"))
             binding.btnToggleCustomFields.visibility = View.VISIBLE
             showCustomFieldsPanel = refDoc.isNotBlank() || auditDept.isNotBlank()
@@ -285,7 +285,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
 
     private fun updateCustomFieldsVisibility() {
         binding.btnEditCustomFields.visibility = if (showCustomFieldsPanel) View.VISIBLE else View.GONE
-        binding.btnToggleCustomFields.text = if (showCustomFieldsPanel) "− Hide custom fields" else "+ Add custom fields"
+        binding.btnToggleCustomFields.text = if (showCustomFieldsPanel) "âˆ’ Hide custom fields" else "+ Add custom fields"
     }
 
     private fun updateRemarksVisibility() {
@@ -308,23 +308,23 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
             if (abs(ln.diffQty) > 0.0001) changedCount++
         }
         val itemsChangedLabel = if (changedCount > 0) changedCount else lines.size
-        binding.tvAdjItemsChanged.text = "●  $itemsChangedLabel Items Changed"
+        binding.tvAdjItemsChanged.text = "â—  $itemsChangedLabel Items Changed"
 
         val baseUnitLabel = lines.firstOrNull()?.baseUom?.replaceFirstChar { it.uppercaseChar() } ?: "Pcs"
         val sign = if (netChange > 0.0001) "+" else ""
         binding.tvAdjNetChange.text = "$sign${numFmt.format(netChange)} $baseUnitLabel"
         when {
             netChange > 0.0001 -> {
-                binding.tvAdjNetChange.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#DCFCE7"))
+                binding.tvAdjNetChange.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(this, R.color.paid_green_bg))
                 binding.tvAdjNetChange.setTextColor(Color.parseColor("#047857"))
             }
             netChange < -0.0001 -> {
-                binding.tvAdjNetChange.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#FEE2E2"))
+                binding.tvAdjNetChange.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(this, R.color.cancel_red_bg))
                 binding.tvAdjNetChange.setTextColor(Color.parseColor("#B91C1C"))
             }
             else -> {
-                binding.tvAdjNetChange.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#F1F5F9"))
-                binding.tvAdjNetChange.setTextColor(Color.parseColor("#475569"))
+                binding.tvAdjNetChange.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(this, R.color.surface_subtle))
+                binding.tvAdjNetChange.setTextColor(androidx.core.content.ContextCompat.getColor(this@StockAdjustmentDetailActivity, R.color.text_body))
             }
         }
     }
@@ -335,24 +335,24 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
         lb.tvAdjLineChange.text = "$diffSign${numFmt.format(chgDisp)}"
         when {
             ln.diffQty > 0.0001 -> {
-                lb.boxAdjChange.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#ECFDF5"))
+                lb.boxAdjChange.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(this, R.color.paid_green_bg))
                 lb.tvAdjLineChange.setTextColor(Color.parseColor("#047857"))
             }
             ln.diffQty < -0.0001 -> {
-                lb.boxAdjChange.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#FEF2F2"))
-                lb.tvAdjLineChange.setTextColor(Color.parseColor("#DC2626"))
+                lb.boxAdjChange.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(this, R.color.cancel_red_bg))
+                lb.tvAdjLineChange.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.cancel_red))
             }
             else -> {
-                lb.boxAdjChange.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#F1F5F9"))
-                lb.tvAdjLineChange.setTextColor(Color.parseColor("#475569"))
+                lb.boxAdjChange.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(this, R.color.surface_subtle))
+                lb.tvAdjLineChange.setTextColor(androidx.core.content.ContextCompat.getColor(this@StockAdjustmentDetailActivity, R.color.text_body))
             }
         }
     }
 
     private fun updateLineFooter(lb: ItemStockAdjustmentLineBinding, ln: StockAdjustmentLine) {
-        val sublocDisp = ln.sublocation.ifBlank { "—" }
+        val sublocDisp = ln.sublocation.ifBlank { "â€”" }
         lb.tvAdjLineMetaFooter.text =
-            "On Hand: ${numFmt.format(ln.newQty)} ${ln.baseUom}   •   Subloc: $sublocDisp"
+            "On Hand: ${numFmt.format(ln.newQty)} ${ln.baseUom}   â€¢   Subloc: $sublocDisp"
     }
 
     private fun formatEditableNumber(v: Double): String {
@@ -386,7 +386,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
             val lb = ItemStockAdjustmentLineBinding.inflate(inflater, binding.containerAdjLines, false)
 
             val hasAltUom = ln.salesUom.isNotBlank() && ln.salesRatio > 1.0 && !ln.salesUom.equals(ln.baseUom, true)
-            val dispUomLabel = if (!completed && hasAltUom) "${ln.uom.uppercase(Locale.US)} ⇄" else ln.uom.uppercase(Locale.US)
+            val dispUomLabel = if (!completed && hasAltUom) "${ln.uom.uppercase(Locale.US)} â‡„" else ln.uom.uppercase(Locale.US)
             lb.tvAdjLineUom.text = dispUomLabel
             lb.tvAdjLineName.text = ln.name
             lb.tvAdjLineSku.text = ln.sku
@@ -512,9 +512,9 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
             setPadding(pad, (10 * dp).toInt(), pad, 0)
         }
         val infoTv = TextView(this).apply {
-            text = "${ln.name}\nInitial: ${numFmt.format(ln.oldQty / factor)} ${ln.uom}  •  Reserved: ${numFmt.format(ln.reservedQty / factor)} ${ln.uom}" +
+            text = "${ln.name}\nInitial: ${numFmt.format(ln.oldQty / factor)} ${ln.uom}  â€¢  Reserved: ${numFmt.format(ln.reservedQty / factor)} ${ln.uom}" +
                 if (factor > 1.0) " (1 ${ln.uom} = ${numFmt.format(factor)} ${ln.baseUom})" else ""
-            setTextColor(Color.parseColor("#475569"))
+            setTextColor(androidx.core.content.ContextCompat.getColor(this@StockAdjustmentDetailActivity, R.color.text_body))
             textSize = 12.5f
         }
         val input = EditText(this).apply {
@@ -662,14 +662,14 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
     }
 
     private fun showSortLinesDialog() {
-        val opts = arrayOf("Name (A–Z)", "By Category", "Lowest Stock First", "Highest Stock First")
+        val opts = arrayOf("Name (Aâ€“Z)", "By Category", "Lowest Stock First", "Highest Stock First")
         val keys = arrayOf("name", "category", "lowest", "highest")
         val checked = keys.indexOf(currentSortKey).coerceAtLeast(0)
         LiquidGlassDialog.builder(this)
             .setTitle("Arrange Items By")
             .setSingleChoiceItems(opts, checked) { dlg, which ->
                 currentSortKey = keys[which]
-                binding.btnAdjSortLines.text = "⇅ ${opts[which]} ⌄"
+                binding.btnAdjSortLines.text = "â‡… ${opts[which]} âŒ„"
                 when (currentSortKey) {
                     "category" -> lines.sortWith(compareBy({ it.categoryName.lowercase(Locale.US) }, { it.name.lowercase(Locale.US) }))
                     "lowest" -> lines.sortWith(compareBy({ it.onHandQty }, { it.name.lowercase(Locale.US) }))
@@ -718,7 +718,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
                 val loc = locations[which]
                 locationId = loc.id
                 locationName = loc.name
-                binding.btnAdjLocation.text = "📍 $locationName ⌄"
+                binding.btnAdjLocation.text = "ðŸ“ $locationName âŒ„"
                 dlg.dismiss()
             }
             .setNegativeButton("Cancel", null)
@@ -737,7 +737,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
                 val c = Calendar.getInstance().apply { set(y, m, day) }
                 adjustmentDateIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(c.time)
                 adjustmentDateDisplay = SimpleDateFormat("dd MMM yyyy", Locale.US).format(c.time)
-                binding.btnAdjDate.text = "📅 $adjustmentDateDisplay"
+                binding.btnAdjDate.text = "ðŸ“… $adjustmentDateDisplay"
             },
             cal.get(Calendar.YEAR),
             cal.get(Calendar.MONTH),
@@ -751,7 +751,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
             .setTitle("Adjustment Reason")
             .setSingleChoiceItems(reasons, checked) { dlg, which ->
                 reason = reasons[which]
-                binding.btnAdjReason.text = "$reason ⌄"
+                binding.btnAdjReason.text = "$reason âŒ„"
                 dlg.dismiss()
             }
             .setNeutralButton("Custom...") { _, _ ->
@@ -771,7 +771,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
                         val v = input.text.toString().trim()
                         if (v.isNotEmpty()) {
                             reason = v
-                            binding.btnAdjReason.text = "$reason ⌄"
+                            binding.btnAdjReason.text = "$reason âŒ„"
                         }
                     }
                     .setNegativeButton("Cancel", null)
@@ -908,7 +908,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
                     if (prods.isEmpty()) {
                         resultsList.addView(TextView(this@StockAdjustmentDetailActivity).apply {
                             text = "No matching products"
-                            setTextColor(Color.parseColor("#64748B"))
+                            setTextColor(androidx.core.content.ContextCompat.getColor(this@StockAdjustmentDetailActivity, R.color.text_secondary))
                             setPadding(8, 24, 8, 24)
                         })
                     } else {
@@ -942,7 +942,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
             radius = 12 * dp
             cardElevation = 0f
             strokeWidth = (1 * dp).toInt()
-            strokeColor = Color.parseColor("#E2E8F0")
+            strokeColor = androidx.core.content.ContextCompat.getColor(this@StockAdjustmentDetailActivity, R.color.surface_stroke)
             setCardBackgroundColor(Color.WHITE)
         }
         val inner = LinearLayout(this).apply {
@@ -952,13 +952,13 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
         }
         inner.addView(TextView(this).apply {
             text = p.name
-            setTextColor(Color.parseColor("#0F172A"))
+            setTextColor(androidx.core.content.ContextCompat.getColor(this@StockAdjustmentDetailActivity, R.color.text_primary))
             textSize = 13.5f
             setTypeface(null, Typeface.BOLD)
         })
         inner.addView(TextView(this).apply {
-            text = "${p.sku}  •  On Hand: ${numFmt.format(p.onHandQty)} ${p.uom}"
-            setTextColor(Color.parseColor("#64748B"))
+            text = "${p.sku}  â€¢  On Hand: ${numFmt.format(p.onHandQty)} ${p.uom}"
+            setTextColor(androidx.core.content.ContextCompat.getColor(this@StockAdjustmentDetailActivity, R.color.text_secondary))
             textSize = 11.5f
         })
         card.addView(inner)

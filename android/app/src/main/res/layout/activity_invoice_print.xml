@@ -1,49 +1,229 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/invoiceRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@color/white">
+    android:background="@color/surface_bg"
+    android:clipChildren="false"
+    android:clipToPadding="false">
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/toolbar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="@color/primary_dark"
-        app:navigationIcon="?attr/homeAsUpIndicator"
-        app:navigationIconTint="@color/white"
-        app:title="Invoice Preview"
-        app:titleTextColor="@color/white" />
-
+    <!-- Full-Screen Portrait Invoice WebView -->
     <WebView
         android:id="@+id/webInvoice"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_height="match_parent"
+        android:background="@color/surface_bg" />
 
-    <LinearLayout
+    <!-- Subtle top edge scrim so floating capsules stay crisp over white paper -->
+    <View
+        android:id="@+id/topScrim"
+        android:layout_width="match_parent"
+        android:layout_height="84dp"
+        android:layout_gravity="top"
+        android:background="@drawable/bg_top_glow_scrim" />
+
+    <!-- Floating Top Capsule Bar: Back | Order Title | Sig Toggle -->
+    <RelativeLayout
+        android:id="@+id/topFloatingBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/white"
-        android:elevation="8dp"
-        android:orientation="horizontal"
-        android:padding="10dp">
+        android:layout_gravity="top"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:elevation="12dp"
+        android:paddingHorizontal="14dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="6dp">
+
+        <ImageButton
+            android:id="@+id/btnBack"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_alignParentStart="true"
+            android:layout_centerVertical="true"
+            android:background="@drawable/bg_floating_top_capsule"
+            android:contentDescription="Back"
+            android:elevation="6dp"
+            android:padding="9dp"
+            android:src="@drawable/ic_chevron_back"
+            app:tint="@color/text_primary" />
+
+        <TextView
+            android:id="@+id/tvTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_centerInParent="true"
+            android:background="@drawable/bg_floating_top_capsule"
+            android:elevation="6dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxWidth="188dp"
+            android:maxLines="1"
+            android:paddingHorizontal="18dp"
+            android:text="Invoice"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp"
+            android:textStyle="bold" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnShareInvoice"
+            android:id="@+id/btnToggleSig"
             style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="46dp"
-            android:layout_weight="1"
-            android:text="Share / Telegram" />
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true"
+            android:elevation="6dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:paddingHorizontal="12dp"
+            android:text="Sig"
+            android:textColor="@color/primary"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            app:backgroundTint="@color/pill_teal_soft_bg"
+            app:cornerRadius="999dp"
+            app:icon="@drawable/ic_btn_signature"
+            app:iconGravity="textStart"
+            app:iconPadding="4dp"
+            app:iconSize="14dp"
+            app:iconTint="@color/primary"
+            app:strokeColor="@color/primary"
+            app:strokeWidth="1dp" />
+    </RelativeLayout>
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnPrintInvoice"
-            android:layout_width="0dp"
-            android:layout_height="46dp"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:text="Print Invoice" />
-    </LinearLayout>
-</LinearLayout>
+    <!-- Subtle bottom scrim for floating action capsule dock -->
+    <View
+        android:id="@+id/bottomScrim"
+        android:layout_width="match_parent"
+        android:layout_height="104dp"
+        android:layout_gravity="bottom"
+        android:background="@drawable/bg_bottom_glow_scrim" />
+
+    <!-- Floating Bottom Capsule Dock: Share | JPG | PDF | Print -->
+    <FrameLayout
+        android:id="@+id/bottomFloatingBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:elevation="12dp"
+        android:paddingHorizontal="14dp"
+        android:paddingBottom="12dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:background="@drawable/bg_nav_capsule"
+            android:elevation="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="6dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnShareInvoice"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="1"
+                android:minWidth="0dp"
+                android:paddingHorizontal="6dp"
+                android:text="Share"
+                android:textColor="#0284C7"
+                android:textSize="11.5sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/surface_card"
+                app:cornerRadius="999dp"
+                app:icon="@drawable/ic_btn_share"
+                app:iconGravity="textStart"
+                app:iconPadding="4dp"
+                app:iconSize="13dp"
+                app:iconTint="#0284C7"
+                app:strokeColor="@color/surface_stroke"
+                app:strokeWidth="1dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnExportJpg"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="5dp"
+                android:layout_weight="0.88"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="1"
+                android:minWidth="0dp"
+                android:paddingHorizontal="6dp"
+                android:text="JPG"
+                android:textColor="@color/text_primary"
+                android:textSize="11.5sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/surface_subtle"
+                app:cornerRadius="999dp"
+                app:icon="@drawable/ic_btn_export_jpg"
+                app:iconGravity="textStart"
+                app:iconPadding="4dp"
+                app:iconSize="13dp"
+                app:iconTint="@color/text_primary"
+                app:strokeColor="@color/surface_stroke"
+                app:strokeWidth="1dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnExportPdf"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="5dp"
+                android:layout_weight="0.86"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="1"
+                android:minWidth="0dp"
+                android:paddingHorizontal="6dp"
+                android:text="PDF"
+                android:textColor="@color/text_primary"
+                android:textSize="11.5sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/surface_subtle"
+                app:cornerRadius="999dp"
+                app:icon="@drawable/ic_btn_pdf"
+                app:iconGravity="textStart"
+                app:iconPadding="4dp"
+                app:iconSize="13dp"
+                app:iconTint="@color/text_primary"
+                app:strokeColor="@color/surface_stroke"
+                app:strokeWidth="1dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPrintInvoice"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="5dp"
+                android:layout_weight="1.06"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="1"
+                android:minWidth="0dp"
+                android:paddingHorizontal="8dp"
+                android:text="Print"
+                android:textColor="@color/white"
+                android:textSize="11.5sp"
+                android:textStyle="bold"
+                app:backgroundTint="#0A6C62"
+                app:cornerRadius="999dp"
+                app:icon="@drawable/ic_btn_print"
+                app:iconGravity="textStart"
+                app:iconPadding="4dp"
+                app:iconSize="14dp"
+                app:iconTint="@color/white" />
+        </LinearLayout>
+    </FrameLayout>
+
+</FrameLayout>
