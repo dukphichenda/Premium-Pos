@@ -168,7 +168,7 @@ class VendorsActivity : AppCompatActivity() {
                 binding.tvVenActiveCount.text = "From ${res.stats.totalVendors} active accounts"
 
                 binding.pillVenAll.text = "All (${res.stats.totalVendors})"
-                binding.pillVenPayable.text = "â— Has Open Payable (${res.stats.dueCount})"
+                binding.pillVenPayable.text = "● Has Open Payable (${res.stats.dueCount})"
 
                 adapter.submitList(res.vendors)
                 binding.tvEmptyVendors.visibility = if (res.vendors.isEmpty()) View.VISIBLE else View.GONE
@@ -270,7 +270,7 @@ class VendorsAdapter(
             v.country.takeIf { it.isNotBlank() },
             v.phone.takeIf { it.isNotBlank() }
         )
-        b.tvVenContactMeta.text = metaParts.joinToString(" â€¢ ").ifBlank { "Supplier account" }
+        b.tvVenContactMeta.text = metaParts.joinToString(" • ").ifBlank { "Supplier account" }
 
         b.tvVenPurchased.text = if (v.totalPurchased >= 1_000_000.0) {
             String.format(Locale.US, "Purchased: $%.1fM", v.totalPurchased / 1_000_000.0)

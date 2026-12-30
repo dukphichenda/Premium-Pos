@@ -85,7 +85,7 @@ class ProductDetailActivity : AppCompatActivity() {
         productSku = intent.getStringExtra(EXTRA_PRODUCT_SKU).orEmpty()
         val initialName = intent.getStringExtra(EXTRA_PRODUCT_NAME).orEmpty()
 
-        binding.tvProdDetHeaderSku.text = if (productSku.isNotBlank()) "$productSku â€¢" else "Product"
+        binding.tvProdDetHeaderSku.text = if (productSku.isNotBlank()) "$productSku •" else "Product"
         if (initialName.isNotBlank()) binding.tvProdDetailName.text = initialName
 
         EdgeToEdgeHelper.apply(
@@ -213,11 +213,11 @@ class ProductDetailActivity : AppCompatActivity() {
 
     private fun bindDetail(d: ProductDetail) {
         productSku = d.sku
-        binding.tvProdDetHeaderSku.text = "${d.sku} â€¢"
+        binding.tvProdDetHeaderSku.text = "${d.sku} •"
         binding.tvProdDetailSku.text = "SKU: ${d.sku}"
         binding.tvProdDetailName.text = d.name.ifBlank { d.sku }
         binding.tvProdCategory.text = d.categoryName.ifBlank { "Uncategorized" }
-        binding.tvProdBarcode.text = d.barcode.ifBlank { "â€”" }
+        binding.tvProdBarcode.text = d.barcode.ifBlank { "—" }
         binding.tvProdDescription.text = d.description.ifBlank { "No product description" }
 
         binding.tabKit.text = "Combined / Kit (${d.boms.size})"
@@ -225,7 +225,7 @@ class ProductDetailActivity : AppCompatActivity() {
         binding.tabPurchaseHistory.text = "Purchase history (${d.purchaseHistory.size})"
 
         if (d.isKit) {
-            binding.tvProdActiveBadge.text = "ðŸ§© KIT â€¢ ${if (d.isActive) "ACTIVE" else "INACTIVE"}"
+            binding.tvProdActiveBadge.text = "🧩 KIT • ${if (d.isActive) "ACTIVE" else "INACTIVE"}"
             binding.tvProdActiveBadge.setTextColor(Color.parseColor("#6D28D9"))
             binding.tvProdActiveBadge.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.surface_subtle))
         } else if (d.isActive) {
@@ -294,7 +294,7 @@ class ProductDetailActivity : AppCompatActivity() {
             box.addView(topRow)
 
             val metricsLine = TextView(this).apply {
-                text = "In Hand: ${numFmt.format(loc.onHand)}  â€¢  Reserve: ${numFmt.format(loc.reserved)}  â€¢  Available: ${numFmt.format(loc.available)} ${d.uom}"
+                text = "In Hand: ${numFmt.format(loc.onHand)}  •  Reserve: ${numFmt.format(loc.reserved)}  •  Available: ${numFmt.format(loc.available)} ${d.uom}"
                 setTextColor(secondaryTextColor)
                 textSize = 11f
                 layoutParams = LinearLayout.LayoutParams(
@@ -346,7 +346,7 @@ class ProductDetailActivity : AppCompatActivity() {
         // Storage Info
         binding.tvStorageDefaultLoc.text = d.defaultLocationName.ifBlank { "Main Warehouse" }
         binding.tvStorageSubloc.text = d.sublocation.ifBlank { "Unassigned" }
-        binding.tvStorageReorderQty.text = if (d.reorderQty > 0) numFmt.format(d.reorderQty) else "â€”"
+        binding.tvStorageReorderQty.text = if (d.reorderQty > 0) numFmt.format(d.reorderQty) else "—"
         binding.tvStorageStdCost.text = String.format(Locale.US, "$%.4f", d.standardCost)
 
         // UOM & Packaging
@@ -376,11 +376,11 @@ class ProductDetailActivity : AppCompatActivity() {
             val specItems: List<Triple<String, String, String>> = if (pt.specRows.isNotEmpty()) {
                 pt.specRows.map { r ->
                     val glyph = when (r.icon.lowercase(Locale.US)) {
-                        "size" -> "â†”"
-                        "carton" -> "ðŸ“¦"
-                        "layers" -> "â›"
-                        "package" -> "ðŸ“¦"
-                        else -> "â€¢"
+                        "size" -> "↔"
+                        "carton" -> "📦"
+                        "layers" -> "⛁"
+                        "package" -> "📦"
+                        else -> "•"
                     }
                     Triple(glyph, r.main, r.sub)
                 }
@@ -399,8 +399,8 @@ class ProductDetailActivity : AppCompatActivity() {
                         idxSpec += 1
                     }
                 }
-                val specGlyphs = arrayOf("â†”", "ðŸ“¦", "â›", "ðŸ“¦")
-                grouped.mapIndexed { i, (m, s) -> Triple(specGlyphs.getOrElse(i) { "â€¢" }, m, s) }
+                val specGlyphs = arrayOf("↔", "📦", "⛁", "📦")
+                grouped.mapIndexed { i, (m, s) -> Triple(specGlyphs.getOrElse(i) { "•" }, m, s) }
             }
 
             specItems.forEach { (glyph, mainText, subText) ->
@@ -441,9 +441,9 @@ class ProductDetailActivity : AppCompatActivity() {
                 binding.llPriceTableSpecs.addView(specRow)
             }
 
-            val unitWord = pt.cardUnit.ifBlank { "áž”áŸ’ážšáž¢áž”áŸ‹" }
+            val unitWord = pt.cardUnit.ifBlank { "ប្រអប់" }
             val stdUomBadge = pt.stdUomDisplay.ifBlank { "PCS" }
-            binding.tvPriceTableUnitHeader.text = "ážáž˜áŸ’áž›áŸƒáž€áŸ’áž“áž»áž„1$unitWord"
+            binding.tvPriceTableUnitHeader.text = "តម្លៃក្នុង1$unitWord"
             val qtyPillSuffix = "$unitWord($stdUomBadge)"
 
             binding.llPriceTableRows.removeAllViews()
@@ -610,8 +610,8 @@ class ProductDetailActivity : AppCompatActivity() {
         for (b in d.boms) {
             val card = makeCard()
             val col = makeCol(12)
-            col.addView(makeBold("${b.sku} â€¢ ${b.name}", "#0F172A", 13f))
-            col.addView(makeMuted("Qty: ${numFmt.format(b.quantity)} ${b.uom}  â€¢  Unit Cost: $${String.format(Locale.US, "%.4f", b.unitCost)}", 12f).apply {
+            col.addView(makeBold("${b.sku} • ${b.name}", "#0F172A", 13f))
+            col.addView(makeMuted("Qty: ${numFmt.format(b.quantity)} ${b.uom}  •  Unit Cost: $${String.format(Locale.US, "%.4f", b.unitCost)}", 12f).apply {
                 layoutParams = lpWrap(top = 4)
             })
             card.addView(col)
@@ -634,8 +634,8 @@ class ProductDetailActivity : AppCompatActivity() {
             val col = makeCol(12)
             col.addView(makeBold(v.name, "#0F172A", 13.5f))
             val info = buildString {
-                if (v.itemCode.isNotBlank()) append("Code: ${v.itemCode}  â€¢  ")
-                if (v.phone.isNotBlank()) append("ðŸ“ž ${v.phone}  â€¢  ")
+                if (v.itemCode.isNotBlank()) append("Code: ${v.itemCode}  •  ")
+                if (v.phone.isNotBlank()) append("📞 ${v.phone}  •  ")
                 append("Cost: $${String.format(Locale.US, "%.4f", v.cost)}")
             }
             col.addView(makeMuted(info, 12f).apply { layoutParams = lpWrap(top = 4) })
@@ -705,9 +705,9 @@ class ProductDetailActivity : AppCompatActivity() {
             val sumQty = filtered.sumOf { it.quantity }
             val sumAmt = filtered.sumOf { it.totalAmount }
             tvSummary.text = if (q.isEmpty()) {
-                "All ${fullList.size} orders  â€¢  Qty: ${numFmt.format(sumQty)}  â€¢  $${moneyFmt.format(sumAmt)}"
+                "All ${fullList.size} orders  •  Qty: ${numFmt.format(sumQty)}  •  $${moneyFmt.format(sumAmt)}"
             } else {
-                "Showing ${filtered.size} of ${fullList.size} orders  â€¢  Qty: ${numFmt.format(sumQty)}  â€¢  $${moneyFmt.format(sumAmt)}"
+                "Showing ${filtered.size} of ${fullList.size} orders  •  Qty: ${numFmt.format(sumQty)}  •  $${moneyFmt.format(sumAmt)}"
             }
 
             listHost.removeAllViews()
@@ -719,7 +719,7 @@ class ProductDetailActivity : AppCompatActivity() {
                 val card = makeCard()
                 val col = makeCol(12)
                 val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                top.addView(makeBold("${o.orderNumber}  â€¢  ${o.orderDate}", if (isPo) "#B45309" else "#0A6C62", 13f).apply {
+                top.addView(makeBold("${o.orderNumber}  •  ${o.orderDate}", if (isPo) "#B45309" else "#0A6C62", 13f).apply {
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 top.addView(TextView(this).apply {
@@ -730,8 +730,8 @@ class ProductDetailActivity : AppCompatActivity() {
                 })
                 col.addView(top)
                 val partyLabel = buildString {
-                    append(o.partyName.ifBlank { "â€”" })
-                    if (o.partyPhone.isNotBlank()) append("  â€¢  ${o.partyPhone}")
+                    append(o.partyName.ifBlank { "—" })
+                    if (o.partyPhone.isNotBlank()) append("  •  ${o.partyPhone}")
                 }
                 col.addView(TextView(this).apply {
                     text = partyLabel
@@ -740,7 +740,7 @@ class ProductDetailActivity : AppCompatActivity() {
                     setTypeface(null, android.graphics.Typeface.BOLD)
                     layoutParams = lpWrap(top = 4)
                 })
-                col.addView(makeMuted("Qty: ${numFmt.format(o.quantity)} ${o.uom}  â€¢  Total: $${moneyFmt.format(o.totalAmount)}", 12f).apply {
+                col.addView(makeMuted("Qty: ${numFmt.format(o.quantity)} ${o.uom}  •  Total: $${moneyFmt.format(o.totalAmount)}", 12f).apply {
                     layoutParams = lpWrap(top = 4)
                 })
                 card.addView(col)
@@ -791,8 +791,8 @@ class ProductDetailActivity : AppCompatActivity() {
             val route = listOfNotNull(
                 m.fromLocation.takeIf { it.isNotBlank() },
                 m.toLocation.takeIf { it.isNotBlank() }
-            ).joinToString(" â†’ ")
-            col.addView(makeMuted("${m.createdAt}  ${if (route.isNotBlank()) "â€¢ $route" else ""}  ${m.referenceNumber}".trim(), 11.5f).apply {
+            ).joinToString(" → ")
+            col.addView(makeMuted("${m.createdAt}  ${if (route.isNotBlank()) "• $route" else ""}  ${m.referenceNumber}".trim(), 11.5f).apply {
                 layoutParams = lpWrap(top = 4)
             })
             card.addView(col)

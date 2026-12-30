@@ -227,20 +227,20 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
         lines.addAll(d.lines)
 
         binding.tvAdjDetailNumber.text = adjustmentNumber
-        binding.btnAdjLocation.text = "ðŸ“ ${locationName.ifBlank { "Select Warehouse" }} âŒ„"
-        binding.btnAdjDate.text = "ðŸ“… $adjustmentDateDisplay"
+        binding.btnAdjLocation.text = "📍 ${locationName.ifBlank { "Select Warehouse" }} ⌄"
+        binding.btnAdjDate.text = "📅 $adjustmentDateDisplay"
         binding.tvAdjAuditor.text = auditor.ifBlank { "-" }
         binding.tvAdjRefDoc.text = refDoc.ifBlank { "-" }
         binding.tvAdjAuditDept.text = auditDept.ifBlank { "-" }
 
         val completed = isCompleted()
-        binding.btnAdjReason.text = if (completed) reason else "$reason âŒ„"
+        binding.btnAdjReason.text = if (completed) reason else "$reason ⌄"
 
         val prodCountLabel = if (totalActiveProducts > 0) " ($totalActiveProducts)" else ""
-        binding.btnAddAllProducts.text = "ðŸ“¦ Add All Products$prodCountLabel"
+        binding.btnAddAllProducts.text = "📦 Add All Products$prodCountLabel"
 
         if (completed) {
-            binding.tvAdjDetStatusPill.text = "âœ“ COMPLETED"
+            binding.tvAdjDetStatusPill.text = "✓ COMPLETED"
             binding.tvAdjDetStatusPill.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(this, R.color.paid_green_bg))
             binding.tvAdjDetStatusPill.setTextColor(Color.parseColor("#047857"))
             binding.btnToggleCustomFields.visibility = View.GONE
@@ -263,7 +263,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
             binding.btnAdjPrintWeb.visibility = View.VISIBLE
             binding.cardAdjActionsDock.visibility = View.GONE
         } else {
-            binding.tvAdjDetStatusPill.text = if (adjustmentId == 0) "NEW" else "âœï¸ DRAFT"
+            binding.tvAdjDetStatusPill.text = if (adjustmentId == 0) "NEW" else "✏️ DRAFT"
             binding.tvAdjDetStatusPill.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(this, R.color.card_amber_bg))
             binding.tvAdjDetStatusPill.setTextColor(Color.parseColor("#B45309"))
             binding.btnToggleCustomFields.visibility = View.VISIBLE
@@ -285,7 +285,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
 
     private fun updateCustomFieldsVisibility() {
         binding.btnEditCustomFields.visibility = if (showCustomFieldsPanel) View.VISIBLE else View.GONE
-        binding.btnToggleCustomFields.text = if (showCustomFieldsPanel) "âˆ’ Hide custom fields" else "+ Add custom fields"
+        binding.btnToggleCustomFields.text = if (showCustomFieldsPanel) "− Hide custom fields" else "+ Add custom fields"
     }
 
     private fun updateRemarksVisibility() {
@@ -308,7 +308,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
             if (abs(ln.diffQty) > 0.0001) changedCount++
         }
         val itemsChangedLabel = if (changedCount > 0) changedCount else lines.size
-        binding.tvAdjItemsChanged.text = "â—  $itemsChangedLabel Items Changed"
+        binding.tvAdjItemsChanged.text = "●  $itemsChangedLabel Items Changed"
 
         val baseUnitLabel = lines.firstOrNull()?.baseUom?.replaceFirstChar { it.uppercaseChar() } ?: "Pcs"
         val sign = if (netChange > 0.0001) "+" else ""
@@ -350,9 +350,9 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
     }
 
     private fun updateLineFooter(lb: ItemStockAdjustmentLineBinding, ln: StockAdjustmentLine) {
-        val sublocDisp = ln.sublocation.ifBlank { "â€”" }
+        val sublocDisp = ln.sublocation.ifBlank { "—" }
         lb.tvAdjLineMetaFooter.text =
-            "On Hand: ${numFmt.format(ln.newQty)} ${ln.baseUom}   â€¢   Subloc: $sublocDisp"
+            "On Hand: ${numFmt.format(ln.newQty)} ${ln.baseUom}   •   Subloc: $sublocDisp"
     }
 
     private fun formatEditableNumber(v: Double): String {
@@ -386,7 +386,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
             val lb = ItemStockAdjustmentLineBinding.inflate(inflater, binding.containerAdjLines, false)
 
             val hasAltUom = ln.salesUom.isNotBlank() && ln.salesRatio > 1.0 && !ln.salesUom.equals(ln.baseUom, true)
-            val dispUomLabel = if (!completed && hasAltUom) "${ln.uom.uppercase(Locale.US)} â‡„" else ln.uom.uppercase(Locale.US)
+            val dispUomLabel = if (!completed && hasAltUom) "${ln.uom.uppercase(Locale.US)} ⇄" else ln.uom.uppercase(Locale.US)
             lb.tvAdjLineUom.text = dispUomLabel
             lb.tvAdjLineName.text = ln.name
             lb.tvAdjLineSku.text = ln.sku
@@ -512,7 +512,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
             setPadding(pad, (10 * dp).toInt(), pad, 0)
         }
         val infoTv = TextView(this).apply {
-            text = "${ln.name}\nInitial: ${numFmt.format(ln.oldQty / factor)} ${ln.uom}  â€¢  Reserved: ${numFmt.format(ln.reservedQty / factor)} ${ln.uom}" +
+            text = "${ln.name}\nInitial: ${numFmt.format(ln.oldQty / factor)} ${ln.uom}  •  Reserved: ${numFmt.format(ln.reservedQty / factor)} ${ln.uom}" +
                 if (factor > 1.0) " (1 ${ln.uom} = ${numFmt.format(factor)} ${ln.baseUom})" else ""
             setTextColor(androidx.core.content.ContextCompat.getColor(this@StockAdjustmentDetailActivity, R.color.text_body))
             textSize = 12.5f
@@ -662,14 +662,14 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
     }
 
     private fun showSortLinesDialog() {
-        val opts = arrayOf("Name (Aâ€“Z)", "By Category", "Lowest Stock First", "Highest Stock First")
+        val opts = arrayOf("Name (A–Z)", "By Category", "Lowest Stock First", "Highest Stock First")
         val keys = arrayOf("name", "category", "lowest", "highest")
         val checked = keys.indexOf(currentSortKey).coerceAtLeast(0)
         LiquidGlassDialog.builder(this)
             .setTitle("Arrange Items By")
             .setSingleChoiceItems(opts, checked) { dlg, which ->
                 currentSortKey = keys[which]
-                binding.btnAdjSortLines.text = "â‡… ${opts[which]} âŒ„"
+                binding.btnAdjSortLines.text = "⇅ ${opts[which]} ⌄"
                 when (currentSortKey) {
                     "category" -> lines.sortWith(compareBy({ it.categoryName.lowercase(Locale.US) }, { it.name.lowercase(Locale.US) }))
                     "lowest" -> lines.sortWith(compareBy({ it.onHandQty }, { it.name.lowercase(Locale.US) }))
@@ -718,7 +718,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
                 val loc = locations[which]
                 locationId = loc.id
                 locationName = loc.name
-                binding.btnAdjLocation.text = "ðŸ“ $locationName âŒ„"
+                binding.btnAdjLocation.text = "📍 $locationName ⌄"
                 dlg.dismiss()
             }
             .setNegativeButton("Cancel", null)
@@ -737,7 +737,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
                 val c = Calendar.getInstance().apply { set(y, m, day) }
                 adjustmentDateIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(c.time)
                 adjustmentDateDisplay = SimpleDateFormat("dd MMM yyyy", Locale.US).format(c.time)
-                binding.btnAdjDate.text = "ðŸ“… $adjustmentDateDisplay"
+                binding.btnAdjDate.text = "📅 $adjustmentDateDisplay"
             },
             cal.get(Calendar.YEAR),
             cal.get(Calendar.MONTH),
@@ -751,7 +751,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
             .setTitle("Adjustment Reason")
             .setSingleChoiceItems(reasons, checked) { dlg, which ->
                 reason = reasons[which]
-                binding.btnAdjReason.text = "$reason âŒ„"
+                binding.btnAdjReason.text = "$reason ⌄"
                 dlg.dismiss()
             }
             .setNeutralButton("Custom...") { _, _ ->
@@ -771,7 +771,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
                         val v = input.text.toString().trim()
                         if (v.isNotEmpty()) {
                             reason = v
-                            binding.btnAdjReason.text = "$reason âŒ„"
+                            binding.btnAdjReason.text = "$reason ⌄"
                         }
                     }
                     .setNegativeButton("Cancel", null)
@@ -957,7 +957,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
             setTypeface(null, Typeface.BOLD)
         })
         inner.addView(TextView(this).apply {
-            text = "${p.sku}  â€¢  On Hand: ${numFmt.format(p.onHandQty)} ${p.uom}"
+            text = "${p.sku}  •  On Hand: ${numFmt.format(p.onHandQty)} ${p.uom}"
             setTextColor(androidx.core.content.ContextCompat.getColor(this@StockAdjustmentDetailActivity, R.color.text_secondary))
             textSize = 11.5f
         })

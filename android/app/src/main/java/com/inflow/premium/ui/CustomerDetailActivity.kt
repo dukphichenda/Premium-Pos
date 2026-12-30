@@ -52,7 +52,7 @@ class CustomerDetailActivity : AppCompatActivity() {
         customerId = intent.getIntExtra(EXTRA_CUSTOMER_ID, 0)
         val initialName = intent.getStringExtra(EXTRA_CUSTOMER_NAME).orEmpty()
         if (initialName.isNotBlank()) {
-            binding.tvCustDetHeaderName.text = "$initialName â€¢"
+            binding.tvCustDetHeaderName.text = "$initialName •"
             binding.tvCustDetFullName.text = initialName
         }
 
@@ -147,16 +147,16 @@ class CustomerDetailActivity : AppCompatActivity() {
         customerPhone = d.phone
         customerEmail = d.email
 
-        binding.tvCustDetHeaderName.text = "${d.name} â€¢"
+        binding.tvCustDetHeaderName.text = "${d.name} •"
         binding.tvCustDetFullName.text = d.contactName.ifBlank { d.name }
-        binding.tvCustDetStatus.text = if (d.isActive) "â€¢ Active Customer" else "â€¢ Inactive"
+        binding.tvCustDetStatus.text = if (d.isActive) "• Active Customer" else "• Inactive"
         binding.tvCustDetSince.text = buildString {
-            if (d.createdAt.isNotBlank()) append("Since: ${d.createdAt} â€¢ ")
+            if (d.createdAt.isNotBlank()) append("Since: ${d.createdAt} • ")
             append(d.branchName)
         }
         binding.tvCustDetOpenBal.text = "$${moneyFmt.format(d.openBalance)}"
-        binding.btnCustCall.text = if (d.phone.isNotBlank()) "ðŸ“ž ${d.phone}" else "ðŸ“ž No phone"
-        binding.btnCustEmail.text = if (d.email.isNotBlank()) "âœ‰ ${d.email}" else "âœ‰ No email"
+        binding.btnCustCall.text = if (d.phone.isNotBlank()) "📞 ${d.phone}" else "📞 No phone"
+        binding.btnCustEmail.text = if (d.email.isNotBlank()) "✉ ${d.email}" else "✉ No email"
 
         binding.tvCustDetScheme.text = d.pricingSchemeName
         binding.tvCustDetTerms.text = d.paymentTerms
@@ -181,7 +181,7 @@ class CustomerDetailActivity : AppCompatActivity() {
                 ob.tvCustOrderBadge.backgroundTintList = ColorStateList.valueOf(androidx.core.content.ContextCompat.getColor(this, R.color.open_orange_bg))
             }
             ob.tvCustOrderItems.text = o.itemsSummary.ifBlank { "Sales Order" }
-            ob.tvCustOrderMeta.text = "Qty: ${qtyFmt.format(o.totalQty)} â€¢ ${o.locationName}"
+            ob.tvCustOrderMeta.text = "Qty: ${qtyFmt.format(o.totalQty)} • ${o.locationName}"
             ob.tvCustOrderTotal.text = "Total: $${moneyFmt.format(o.totalAmount)}"
             ob.root.setOnClickListener {
                 startActivity(
