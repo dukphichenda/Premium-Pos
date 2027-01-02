@@ -9,7 +9,14 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.TransitionDrawable
 import android.os.Build
 import android.view.HapticFeedbackConstants
@@ -51,6 +58,77 @@ object BottomNavHelper {
         NavTab.PRODUCT -> R.drawable.ic_nav_product
     }
 
+    private class LiquidPillDrawable(
+        fillColor: Int,
+        strokeColor: Int,
+        private val strokeWidthPx: Float
+    ) : Drawable() {
+        private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = fillColor
+            style = Paint.Style.FILL
+        }
+        private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = strokeColor
+            style = Paint.Style.STROKE
+            strokeWidth = strokeWidthPx
+        }
+        private val rect = RectF()
+        private var pillLeft = 0f
+        private var pillRight = 0f
+        private var pulseScaleX = 1f
+        private var pulseScaleY = 1f
+
+        fun setEdges(left: Float, right: Float) {
+            if (pillLeft != left || pillRight != right) {
+                pillLeft = left
+                pillRight = right
+                invalidateSelf()
+            }
+        }
+
+        fun setPulseScale(sx: Float, sy: Float) {
+            if (pulseScaleX != sx || pulseScaleY != sy) {
+                pulseScaleX = sx
+                pulseScaleY = sy
+                invalidateSelf()
+            }
+        }
+
+        override fun draw(canvas: Canvas) {
+            val h = bounds.height().toFloat()
+            if (h <= 0f || pillRight <= pillLeft) return
+            val radius = h / 2f
+            val cx = (pillLeft + pillRight) / 2f
+            val cy = h / 2f
+            val needScale = pulseScaleX != 1f || pulseScaleY != 1f
+            if (needScale) {
+                canvas.save()
+                canvas.scale(pulseScaleX, pulseScaleY, cx, cy)
+            }
+            rect.set(pillLeft, 0f, pillRight, h)
+            canvas.drawRoundRect(rect, radius, radius, fillPaint)
+            val half = strokeWidthPx / 2f
+            rect.set(pillLeft + half, half, pillRight - half, h - half)
+            canvas.drawRoundRect(rect, (radius - half).coerceAtLeast(0f), (radius - half).coerceAtLeast(0f), strokePaint)
+            if (needScale) {
+                canvas.restore()
+            }
+        }
+
+        override fun setAlpha(alpha: Int) {
+            fillPaint.alpha = alpha
+            strokePaint.alpha = alpha
+        }
+
+        override fun setColorFilter(colorFilter: ColorFilter?) {
+            fillPaint.colorFilter = colorFilter
+            strokePaint.colorFilter = colorFilter
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+
     fun setup(activity: Activity, navRoot: View, activeTab: NavTab) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && pendingAnimateTab == activeTab) {
             activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
@@ -58,12 +136,22 @@ object BottomNavHelper {
 
         val activeColor = ContextCompat.getColor(activity, R.color.nav_active_tint)
         val inactiveColor = ContextCompat.getColor(activity, R.color.nav_inactive_tint)
+        val isDark = ThemeHelper.isNightMode(activity)
+        val density = activity.resources.displayMetrics.density
 
         val capsule = navRoot.findViewById<View>(R.id.navCapsulePill)
         val tabsRow = navRoot.findViewById<View>(R.id.navTabsRow)
         val glassPill = navRoot.findViewById<View>(R.id.navGlassPill)
+        val pillDrawable = LiquidPillDrawable(
+            fillColor = if (isDark) Color.parseColor("#28FFFFFF") else Color.parseColor("#150F172A"),
+            strokeColor = if (isDark) Color.parseColor("#22FFFFFF") else Color.parseColor("#66FFFFFF"),
+            strokeWidthPx = 0.75f * density
+        )
+        glassPill?.background = pillDrawable
+
         var isAnimatingPill = false
         var activePillAnimator: ValueAnimator? = null
+        var activeBounceAnimator: ValueAnimator? = null
         var pendingGlideRunnable: Runnable? = null
         var queuedFromIdx: Int? = null
         var curPillLeft = 0f
@@ -71,55 +159,32 @@ object BottomNavHelper {
         val leadEase = PathInterpolator(0.14f, 1.0f, 0.22f, 1.0f)
         val trailEase = PathInterpolator(0.38f, 0.0f, 0.16f, 1.0f)
 
-        fun ensurePillWidth(): Float {
-            if (glassPill == null || tabsRow == null) return 0f
-            val rowW = tabsRow.width
-            if (rowW <= 0) return 0f
-            val tabW = rowW / 5f
-            val targetW = tabW.toInt().coerceAtLeast(1)
-            val lp = glassPill.layoutParams
-            if (!isAnimatingPill && lp.width != targetW) {
-                lp.width = targetW
-                glassPill.layoutParams = lp
-            }
-            glassPill.pivotX = targetW / 2f
-            if (glassPill.height > 0) {
-                glassPill.pivotY = glassPill.height / 2f
-            }
-            return tabW
+        fun tabWidth(): Float {
+            val rowW = tabsRow?.width ?: 0
+            return if (rowW > 0) rowW / 5f else 0f
         }
 
         fun applyPillEdges(left: Float, right: Float) {
-            if (glassPill == null) return
-            val w = (right - left).coerceAtLeast(1f)
             curPillLeft = left
             curPillRight = right
-            val lp = glassPill.layoutParams
-            val intW = w.toInt().coerceAtLeast(1)
-            if (lp.width != intW) {
-                lp.width = intW
-                glassPill.layoutParams = lp
-            }
-            glassPill.translationX = left
-            glassPill.scaleX = 1f
-            glassPill.scaleY = 1f
+            pillDrawable.setEdges(left, right)
         }
 
         fun snapGlassPill(index: Int) {
             if (glassPill == null) return
-            val tabW = ensurePillWidth()
+            val tabW = tabWidth()
             if (tabW <= 0f) return
             activePillAnimator?.cancel()
             activePillAnimator = null
             isAnimatingPill = false
-            glassPill.setLayerType(View.LAYER_TYPE_NONE, null)
+            pillDrawable.setPulseScale(1f, 1f)
             val left = index * tabW
             applyPillEdges(left, left + tabW)
         }
 
         fun animateGlassPill(fromIndex: Int, toIndex: Int) {
             if (glassPill == null) return
-            val tabW = ensurePillWidth()
+            val tabW = tabWidth()
             if (tabW <= 0f) return
             val targetLeft = toIndex * tabW
             val targetRight = targetLeft + tabW
@@ -130,13 +195,14 @@ object BottomNavHelper {
             val startLeft = if (isAnimatingPill && curPillRight > curPillLeft) curPillLeft else fromIndex * tabW
             val startRight = if (isAnimatingPill && curPillRight > curPillLeft) curPillRight else startLeft + tabW
             activePillAnimator?.cancel()
+            activeBounceAnimator?.cancel()
+            pillDrawable.setPulseScale(1f, 1f)
             isAnimatingPill = true
             val movingRight = targetLeft > startLeft
             val distance = kotlin.math.abs(toIndex - fromIndex).coerceAtLeast(1)
-            val durationMs = (320L + (distance - 1) * 45L).coerceAtMost(460L)
-            glassPill.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            val durationMs = (300L + (distance - 1) * 40L).coerceAtMost(420L)
 
-            // True liquid-droplet physics: leading edge shoots forward, trailing edge flows smoothly after!
+            // True liquid-droplet physics rendered directly on canvas: ZERO layout passes, 120 FPS!
             val anim = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = durationMs
                 interpolator = android.view.animation.LinearInterpolator()
@@ -161,12 +227,10 @@ object BottomNavHelper {
                         isAnimatingPill = false
                         activePillAnimator = null
                         applyPillEdges(targetLeft, targetRight)
-                        glassPill.setLayerType(View.LAYER_TYPE_NONE, null)
                     }
                     override fun onAnimationCancel(animation: Animator) {
                         isAnimatingPill = false
                         activePillAnimator = null
-                        glassPill.setLayerType(View.LAYER_TYPE_NONE, null)
                     }
                 })
             }
@@ -202,8 +266,6 @@ object BottomNavHelper {
                 val snapIdx = queuedFromIdx
                     ?: if (pendingAnimateTab == activeTab) lastTabIndex else activeTab.ordinal
                 snapGlassPill(snapIdx)
-            } else {
-                ensurePillWidth()
             }
         }
 
@@ -341,16 +403,28 @@ object BottomNavHelper {
         fun navigateTo(tab: NavTab, cls: Class<*>, container: View, iv: ImageView, tv: TextView) {
             container.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             if (activeTab == tab) {
-                glassPill?.let { gp ->
-                    AnimatorSet().apply {
-                        duration = 220L
-                        interpolator = leadEase
-                        playTogether(
-                            ObjectAnimator.ofFloat(gp, View.SCALE_X, 1f, 1.06f, 1f),
-                            ObjectAnimator.ofFloat(gp, View.SCALE_Y, 1f, 0.96f, 1f)
-                        )
-                    }.start()
+                activeBounceAnimator?.cancel()
+                val bounce = ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 220L
+                    interpolator = leadEase
+                    addUpdateListener { va ->
+                        val t = va.animatedFraction
+                        val bump = kotlin.math.sin(t * Math.PI).toFloat()
+                        pillDrawable.setPulseScale(1f + 0.06f * bump, 1f - 0.04f * bump)
+                    }
+                    addListener(object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            pillDrawable.setPulseScale(1f, 1f)
+                            activeBounceAnimator = null
+                        }
+                        override fun onAnimationCancel(animation: Animator) {
+                            pillDrawable.setPulseScale(1f, 1f)
+                            activeBounceAnimator = null
+                        }
+                    })
                 }
+                activeBounceAnimator = bounce
+                bounce.start()
                 animateTabFillAndBounce(activity, container, iv, tv, tab, activeColor, inactiveColor)
                 return
             }

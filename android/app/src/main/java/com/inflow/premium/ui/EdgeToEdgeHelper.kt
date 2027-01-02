@@ -3,19 +3,27 @@ package com.inflow.premium.ui
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
 import android.graphics.LinearGradient
+import android.graphics.Outline
 import android.graphics.Paint
+import android.graphics.PixelFormat
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.RenderEffect
+import android.graphics.RenderNode
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.ViewTreeObserver
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -271,13 +279,46 @@ object EdgeToEdgeHelper {
         }
     }
 
+    private fun isDescendantOf(possibleChild: View, ancestor: View): Boolean {
+        var cur = possibleChild.parent
+        while (cur is View) {
+            if (cur === ancestor) return true
+            cur = cur.parent
+        }
+        return false
+    }
+
+    private fun resolveCaptureTarget(scrollableView: View): View {
+        // ScrollView / NestedScrollView store scroll offset in mScrollY without shifting child.top,
+        // so View.draw(canvas) would otherwise render scrollY=0; drawing child(0) with its window
+        // location reflects the exact scrolled content underneath the overlay.
+        if ((scrollableView is android.widget.ScrollView || scrollableView is androidx.core.widget.NestedScrollView) &&
+            scrollableView is ViewGroup &&
+            scrollableView.childCount > 0
+        ) {
+            return scrollableView.getChildAt(0)
+        }
+        return scrollableView
+    }
+
     /**
-     * Real-time frosted glass blur behind the floating bottom navigation capsule:
-     * captures live scrolled content behind [navCapsule], runs a throttled box blur,
-     * overlays a frosted glaze, and clips to a crisp capsule pill shape.
+     * Real-time frosted glass blur behind the floating bottom navigation capsule.
+     * On Android 12+ (API 31+), uses a zero-CPU, hardware-accelerated GPU RenderNode +
+     * RenderEffect.createBlurEffect() updated every scroll frame at 60/120 FPS.
+     * Falls back to an ultra-light single-pass software blur on API 24–30.
      */
     private fun installBottomNavBlur(navCapsule: View, blurBackdrop: View, scrollableView: View) {
-        val scale = 0.25f
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            installGpuBlurOverlay(
+                overlayView = blurBackdrop,
+                scrollableView = scrollableView,
+                layoutWatchView = navCapsule,
+                isPill = true,
+                blurRadiusHalfRes = 12f
+            )
+            return
+        }
+        val scale = 0.125f
         var needsBlur = true
         var lastScrollY = Int.MIN_VALUE
         var lastBlurMs = 0L
@@ -309,30 +350,20 @@ object EdgeToEdgeHelper {
         val backdropLoc = IntArray(2)
         val targetLoc = IntArray(2)
 
-        fun resolveCaptureTarget(): View {
-            if ((scrollableView is android.widget.ScrollView || scrollableView is androidx.core.widget.NestedScrollView) &&
-                scrollableView is ViewGroup &&
-                scrollableView.childCount > 0
-            ) {
-                return scrollableView.getChildAt(0)
-            }
-            return scrollableView
-        }
-
         fun updateNavBlurDrawable() {
             val w = blurBackdrop.width
             val h = blurBackdrop.height
             if (w <= 0 || h <= 0 || scrollableView.width <= 0 || scrollableView.height <= 0) return
 
-            val sw = max(12, (w * scale).toInt())
-            val sh = max(12, (h * scale).toInt())
+            val sw = max(10, (w * scale).toInt())
+            val sh = max(8, (h * scale).toInt())
 
             val sb = smallBmp?.takeIf { it.width == sw && it.height == sh }
                 ?: Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888).also { smallBmp = it }
             val ob = outBmp?.takeIf { it.width == sw && it.height == sh }
                 ?: Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888).also { outBmp = it }
 
-            val target = resolveCaptureTarget()
+            val target = resolveCaptureTarget(scrollableView)
             blurBackdrop.getLocationInWindow(backdropLoc)
             target.getLocationInWindow(targetLoc)
             val dx = (targetLoc[0] - backdropLoc[0]).toFloat()
@@ -344,6 +375,7 @@ object EdgeToEdgeHelper {
             c.save()
             c.scale(scale, scale)
             c.translate(dx, dy)
+            c.clipRect(-dx, -dy, -dx + w, -dy + h)
             target.draw(c)
             c.restore()
 
@@ -351,22 +383,15 @@ object EdgeToEdgeHelper {
             val pix = smallPixels?.takeIf { it.size == len } ?: IntArray(len).also { smallPixels = it }
             val tmp = tempPixels?.takeIf { it.size == len } ?: IntArray(len).also { tempPixels = it }
             sb.getPixels(pix, 0, sw, 0, 0, sw, sh)
-            boxBlurPass(pix, tmp, sw, sh, radius = 5)
-            boxBlurPass(pix, tmp, sw, sh, radius = 4)
+            boxBlurPass(pix, tmp, sw, sh, radius = 3)
             sb.setPixels(pix, 0, sw, 0, 0, sw, sh)
 
             val outCanvas = Canvas(ob)
             outCanvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-
-            // 1) Draw clean anti-aliased capsule pill alpha mask FIRST (4 outer corners stay 100% transparent)
             pillRect.set(0f, 0f, sw.toFloat(), sh.toFloat())
-            val pillRadius = sh / 2f
-            outCanvas.drawRoundRect(pillRect, pillRadius, pillRadius, shapeMaskPaint)
-
-            // 2) Composite blurred backdrop strictly INSIDE the rounded pill (SRC_IN)
+            outCanvas.drawRoundRect(pillRect, sh / 2f, sh / 2f, shapeMaskPaint)
             outCanvas.drawBitmap(sb, 0f, 0f, filterPaint)
 
-            // 3) Overlay Telegram-style frosted glass glaze strictly inside the pill (SRC_ATOP)
             if (cachedTintSh != sh || cachedTintDark != isDark) {
                 cachedTintSh = sh
                 cachedTintDark = isDark
@@ -410,7 +435,7 @@ object EdgeToEdgeHelper {
                 lastScrollY = curY
                 needsBlur = true
                 blurBackdrop.removeCallbacks(settleRunnable)
-                blurBackdrop.postDelayed(settleRunnable, 110L)
+                blurBackdrop.postDelayed(settleRunnable, 150L)
                 blurBackdrop.postInvalidateOnAnimation()
             }
         }
@@ -421,7 +446,7 @@ object EdgeToEdgeHelper {
         blurBackdrop.viewTreeObserver.addOnPreDrawListener {
             if (needsBlur && blurBackdrop.isAttachedToWindow && blurBackdrop.isShown) {
                 val now = SystemClock.uptimeMillis()
-                if (now - lastBlurMs >= 90L) {
+                if (now - lastBlurMs >= 140L) {
                     needsBlur = false
                     lastBlurMs = now
                     try {
@@ -435,13 +460,21 @@ object EdgeToEdgeHelper {
     }
 
     /**
-     * Real-time Telegram-style frosted blur across the status bar region:
-     * samples the live scrolled content beneath [topScrimView] (capturing the inner child
-     * of ScrollView/NestedScrollView so scrollY offsets are honored accurately), applies a
-     * smooth dual box-blur + bright frosted glaze + feathered alpha mask.
+     * Real-time frosted blur across the status bar region.
+     * Uses GPU RenderNode + RenderEffect on API 31+ for silky-smooth 60/120 FPS scrolling.
      */
     private fun installTopStatusBlur(topScrimView: View, scrollableView: View) {
-        val scale = 0.20f
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            installGpuBlurOverlay(
+                overlayView = topScrimView,
+                scrollableView = scrollableView,
+                layoutWatchView = null,
+                isPill = false,
+                blurRadiusHalfRes = 10f
+            )
+            return
+        }
+        val scale = 0.125f
         var needsBlur = true
         var lastScrollY = Int.MIN_VALUE
         var lastBlurMs = 0L
@@ -468,19 +501,6 @@ object EdgeToEdgeHelper {
         val scrimLoc = IntArray(2)
         val targetLoc = IntArray(2)
 
-        fun resolveCaptureTarget(): View {
-            // ScrollView / NestedScrollView store scroll offset in mScrollY without shifting child.top,
-            // so View.draw(canvas) would otherwise render scrollY=0; drawing child(0) with its window
-            // location reflects the exact scrolled content underneath the status bar.
-            if ((scrollableView is android.widget.ScrollView || scrollableView is androidx.core.widget.NestedScrollView) &&
-                scrollableView is ViewGroup &&
-                scrollableView.childCount > 0
-            ) {
-                return scrollableView.getChildAt(0)
-            }
-            return scrollableView
-        }
-
         fun updateBlurDrawable() {
             val w = topScrimView.width
             val h = topScrimView.height
@@ -494,7 +514,7 @@ object EdgeToEdgeHelper {
             val ob = outBmp?.takeIf { it.width == sw && it.height == sh }
                 ?: Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888).also { outBmp = it }
 
-            val target = resolveCaptureTarget()
+            val target = resolveCaptureTarget(scrollableView)
             topScrimView.getLocationInWindow(scrimLoc)
             target.getLocationInWindow(targetLoc)
             val dx = (targetLoc[0] - scrimLoc[0]).toFloat()
@@ -506,6 +526,7 @@ object EdgeToEdgeHelper {
             c.save()
             c.scale(scale, scale)
             c.translate(dx, dy)
+            c.clipRect(-dx, -dy, -dx + w, -dy + h)
             target.draw(c)
             c.restore()
 
@@ -513,7 +534,6 @@ object EdgeToEdgeHelper {
             val pix = smallPixels?.takeIf { it.size == len } ?: IntArray(len).also { smallPixels = it }
             val tmp = tempPixels?.takeIf { it.size == len } ?: IntArray(len).also { tempPixels = it }
             sb.getPixels(pix, 0, sw, 0, 0, sw, sh)
-            boxBlurPass(pix, tmp, sw, sh, radius = 4)
             boxBlurPass(pix, tmp, sw, sh, radius = 3)
             sb.setPixels(pix, 0, sw, 0, 0, sw, sh)
 
@@ -521,7 +541,6 @@ object EdgeToEdgeHelper {
             outCanvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
             outCanvas.drawBitmap(sb, 0f, 0f, filterPaint)
 
-            // Frosted glaze adapting cleanly to Light or Dark mode
             if (cachedTintSh != sh || cachedTintDark != isDark) {
                 cachedTintSh = sh
                 cachedTintDark = isDark
@@ -542,7 +561,6 @@ object EdgeToEdgeHelper {
             }
             outCanvas.drawRect(0f, 0f, sw.toFloat(), sh.toFloat(), tintPaint)
 
-            // Smooth 6-stop feathered alpha mask dissolving cleanly with zero hard edge or shadow band
             if (cachedMaskSh != sh) {
                 cachedMaskSh = sh
                 maskPaint.shader = LinearGradient(
@@ -577,7 +595,7 @@ object EdgeToEdgeHelper {
                 lastScrollY = curY
                 needsBlur = true
                 topScrimView.removeCallbacks(settleRunnable)
-                topScrimView.postDelayed(settleRunnable, 110L)
+                topScrimView.postDelayed(settleRunnable, 150L)
                 topScrimView.postInvalidateOnAnimation()
             }
         }
@@ -588,10 +606,10 @@ object EdgeToEdgeHelper {
             needsBlur = true
         }
 
-        val preDrawListener = ViewTreeObserver.OnPreDrawListener {
+        topScrimView.viewTreeObserver.addOnPreDrawListener {
             if (needsBlur && topScrimView.isAttachedToWindow && topScrimView.isShown) {
                 val now = SystemClock.uptimeMillis()
-                if (now - lastBlurMs >= 90L) {
+                if (now - lastBlurMs >= 140L) {
                     needsBlur = false
                     lastBlurMs = now
                     try {
@@ -602,7 +620,244 @@ object EdgeToEdgeHelper {
             }
             true
         }
-        topScrimView.viewTreeObserver.addOnPreDrawListener(preDrawListener)
+    }
+
+    /**
+     * Hardware-accelerated 60/120 FPS frosted backdrop blur using RenderNode + RenderEffect (API 31+).
+     * Zero CPU pixel readback, zero box-blur loops, half-resolution GPU shader with full clipRect culling.
+     */
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun installGpuBlurOverlay(
+        overlayView: View,
+        scrollableView: View,
+        layoutWatchView: View?,
+        isPill: Boolean,
+        blurRadiusHalfRes: Float
+    ) {
+        if (isDescendantOf(overlayView, scrollableView)) return
+
+        val scale = 0.5f
+        val pad = 18
+        val blurNode = RenderNode(if (isPill) "NavCapsuleGpuBlur" else "TopStatusGpuBlur").apply {
+            setClipToBounds(true)
+            setRenderEffect(
+                RenderEffect.createBlurEffect(
+                    blurRadiusHalfRes,
+                    blurRadiusHalfRes,
+                    Shader.TileMode.CLAMP
+                )
+            )
+        }
+
+        var needsRecord = true
+        var isRecording = false
+        var lastNodeW = -1
+        var lastNodeH = -1
+        var lastScrollY = Int.MIN_VALUE
+        var cachedH = -1
+        var cachedDark: Boolean? = null
+        val overlayLoc = IntArray(2)
+        val targetLoc = IntArray(2)
+
+        val glazePaint = Paint()
+        val maskPaint = Paint().apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        }
+
+        if (isPill) {
+            overlayView.outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    if (view.width > 0 && view.height > 0) {
+                        outline.setRoundRect(0, 0, view.width, view.height, view.height / 2f)
+                    }
+                }
+            }
+            overlayView.clipToOutline = true
+        }
+
+        fun ensureShaders(h: Int, isDark: Boolean) {
+            if (cachedH == h && cachedDark == isDark) return
+            cachedH = h
+            cachedDark = isDark
+            if (isPill) {
+                glazePaint.shader = if (isDark) {
+                    LinearGradient(
+                        0f, 0f, 0f, h.toFloat(),
+                        intArrayOf(
+                            Color.argb(144, 22, 32, 48),
+                            Color.argb(122, 15, 23, 36)
+                        ),
+                        null,
+                        Shader.TileMode.CLAMP
+                    )
+                } else {
+                    LinearGradient(
+                        0f, 0f, 0f, h.toFloat(),
+                        intArrayOf(
+                            Color.argb(136, 255, 255, 255),
+                            Color.argb(110, 246, 248, 252)
+                        ),
+                        null,
+                        Shader.TileMode.CLAMP
+                    )
+                }
+            } else {
+                val r = if (isDark) 11 else 248
+                val g = if (isDark) 18 else 250
+                val b = if (isDark) 32 else 252
+                glazePaint.shader = LinearGradient(
+                    0f, 0f, 0f, h.toFloat(),
+                    intArrayOf(
+                        Color.argb(216, r, g, b),
+                        Color.argb(165, r, g, b),
+                        Color.argb(72, r, g, b),
+                        Color.argb(0, r, g, b)
+                    ),
+                    floatArrayOf(0f, 0.42f, 0.76f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                maskPaint.shader = LinearGradient(
+                    0f, 0f, 0f, h.toFloat(),
+                    intArrayOf(
+                        Color.argb(252, 0, 0, 0),
+                        Color.argb(215, 0, 0, 0),
+                        Color.argb(138, 0, 0, 0),
+                        Color.argb(62, 0, 0, 0),
+                        Color.argb(16, 0, 0, 0),
+                        Color.argb(0, 0, 0, 0)
+                    ),
+                    floatArrayOf(0f, 0.28f, 0.52f, 0.74f, 0.90f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+        }
+
+        val blurDrawable = object : Drawable() {
+            override fun draw(canvas: Canvas) {
+                val w = bounds.width()
+                val h = bounds.height()
+                if (w <= 0 || h <= 0) return
+                val isDark = ThemeHelper.isNightMode(overlayView.context)
+                ensureShaders(h, isDark)
+
+                if (!canvas.isHardwareAccelerated || !blurNode.hasDisplayList()) {
+                    canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), glazePaint)
+                    return
+                }
+
+                if (isPill) {
+                    canvas.save()
+                    canvas.scale(1f / scale, 1f / scale)
+                    canvas.translate(-pad.toFloat(), -pad.toFloat())
+                    canvas.drawRenderNode(blurNode)
+                    canvas.restore()
+                    canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), glazePaint)
+                } else {
+                    val saved = canvas.saveLayer(0f, 0f, w.toFloat(), h.toFloat(), null)
+                    canvas.save()
+                    canvas.scale(1f / scale, 1f / scale)
+                    canvas.translate(-pad.toFloat(), -pad.toFloat())
+                    canvas.drawRenderNode(blurNode)
+                    canvas.restore()
+                    canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), glazePaint)
+                    canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), maskPaint)
+                    canvas.restoreToCount(saved)
+                }
+            }
+
+            override fun setAlpha(alpha: Int) {}
+            override fun setColorFilter(colorFilter: ColorFilter?) {}
+            @Deprecated("Deprecated in Java")
+            override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+        }
+        overlayView.background = blurDrawable
+
+        fun recordBlurNode() {
+            if (isRecording) return
+            val w = overlayView.width
+            val h = overlayView.height
+            if (w <= 0 || h <= 0 || scrollableView.width <= 0 || scrollableView.height <= 0) return
+            if (!overlayView.isHardwareAccelerated) return
+
+            val nodeW = max(12, (w * scale).toInt() + pad * 2)
+            val nodeH = max(12, (h * scale).toInt() + pad * 2)
+            if (lastNodeW != nodeW || lastNodeH != nodeH) {
+                lastNodeW = nodeW
+                lastNodeH = nodeH
+                blurNode.setPosition(0, 0, nodeW, nodeH)
+            }
+
+            val target = resolveCaptureTarget(scrollableView)
+            overlayView.getLocationInWindow(overlayLoc)
+            target.getLocationInWindow(targetLoc)
+            val dx = (targetLoc[0] - overlayLoc[0]).toFloat()
+            val dy = (targetLoc[1] - overlayLoc[1]).toFloat()
+            val isDark = ThemeHelper.isNightMode(overlayView.context)
+            val baseBg = if (isDark) 0xFF0B1220.toInt() else 0xFFF8FAFC.toInt()
+            val padFull = pad / scale
+
+            isRecording = true
+            try {
+                val rc = blurNode.beginRecording(nodeW, nodeH)
+                try {
+                    rc.drawColor(baseBg)
+                    rc.save()
+                    rc.translate(pad.toFloat(), pad.toFloat())
+                    rc.scale(scale, scale)
+                    rc.translate(dx, dy)
+                    rc.clipRect(-dx - padFull, -dy - padFull, -dx + w + padFull, -dy + h + padFull)
+                    target.draw(rc)
+                    rc.restore()
+                } finally {
+                    blurNode.endRecording()
+                }
+            } catch (_: Throwable) {
+                // Keep previous valid display list on any transient layout frame
+            } finally {
+                isRecording = false
+            }
+        }
+
+        val markDirty = Runnable {
+            needsRecord = true
+            overlayView.invalidate()
+        }
+
+        val scrollListener = ViewTreeObserver.OnScrollChangedListener {
+            val curY = currentScrollOffset(scrollableView)
+            if (curY != lastScrollY) {
+                lastScrollY = curY
+                needsRecord = true
+                overlayView.invalidate()
+            }
+        }
+
+        val preDrawListener = ViewTreeObserver.OnPreDrawListener {
+            if (overlayView.isAttachedToWindow && overlayView.isShown && !isRecording) {
+                if (needsRecord || scrollableView.isDirty) {
+                    needsRecord = false
+                    recordBlurNode()
+                }
+            }
+            true
+        }
+
+        scrollableView.viewTreeObserver.addOnScrollChangedListener(scrollListener)
+        scrollableView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> markDirty.run() }
+        layoutWatchView?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> markDirty.run() }
+        overlayView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> markDirty.run() }
+        overlayView.viewTreeObserver.addOnPreDrawListener(preDrawListener)
+
+        overlayView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                needsRecord = true
+                v.invalidate()
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                blurNode.discardDisplayList()
+            }
+        })
     }
 
     private fun boxBlurPass(pix: IntArray, tmp: IntArray, w: Int, h: Int, radius: Int) {
