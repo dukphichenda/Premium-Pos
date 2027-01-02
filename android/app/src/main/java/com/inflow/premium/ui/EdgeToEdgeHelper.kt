@@ -280,10 +280,10 @@ object EdgeToEdgeHelper {
     }
 
     private fun isDescendantOf(possibleChild: View, ancestor: View): Boolean {
-        var cur = possibleChild.parent
+        var cur: android.view.ViewParent? = possibleChild.parent
         while (cur is View) {
             if (cur === ancestor) return true
-            cur = cur.parent
+            cur = cur.getParent()
         }
         return false
     }
