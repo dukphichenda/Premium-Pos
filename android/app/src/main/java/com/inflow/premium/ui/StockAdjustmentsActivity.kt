@@ -191,6 +191,7 @@ class StockAdjustmentsActivity : AppCompatActivity() {
                         Toast.makeText(this@StockAdjustmentsActivity, msg, Toast.LENGTH_SHORT).show()
                         loadAdjustments()
                     } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         Toast.makeText(this@StockAdjustmentsActivity, e.message ?: "Delete failed", Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -209,6 +210,7 @@ class StockAdjustmentsActivity : AppCompatActivity() {
                 adapter.submitList(res.adjustments)
                 binding.tvEmptyAdjustments.visibility = if (res.adjustments.isEmpty()) View.VISIBLE else View.GONE
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@StockAdjustmentsActivity, e.message ?: "Failed to load adjustments", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.swipeRefresh.isRefreshing = false

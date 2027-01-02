@@ -72,6 +72,7 @@ class LoginActivity : AppCompatActivity() {
                 api.login(username, password)
                 goToSalesOrders()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 setLoading(false)
                 showError(e.message ?: "Unable to sign in")
             }

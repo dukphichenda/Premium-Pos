@@ -156,6 +156,7 @@ class MonthlyExpensesActivity : AppCompatActivity() {
                 selectedMonthKey = data.monthKey
                 bindData(data)
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@MonthlyExpensesActivity, e.message ?: "Failed to load expenses", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.swipeRefresh.isRefreshing = false
@@ -510,6 +511,7 @@ class MonthlyExpensesActivity : AppCompatActivity() {
                 Toast.makeText(this@MonthlyExpensesActivity, msg, Toast.LENGTH_SHORT).show()
                 loadExpenses()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@MonthlyExpensesActivity, e.message ?: "Failed to add", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.btnAddMonthlyExpense.isEnabled = true

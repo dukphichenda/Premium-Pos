@@ -277,7 +277,7 @@ object EdgeToEdgeHelper {
      * overlays a frosted glaze, and clips to a crisp capsule pill shape.
      */
     private fun installBottomNavBlur(navCapsule: View, blurBackdrop: View, scrollableView: View) {
-        val scale = 0.20f
+        val scale = 0.25f
         var needsBlur = true
         var lastScrollY = Int.MIN_VALUE
         var lastBlurMs = 0L
@@ -351,7 +351,6 @@ object EdgeToEdgeHelper {
             val pix = smallPixels?.takeIf { it.size == len } ?: IntArray(len).also { smallPixels = it }
             val tmp = tempPixels?.takeIf { it.size == len } ?: IntArray(len).also { tempPixels = it }
             sb.getPixels(pix, 0, sw, 0, 0, sw, sh)
-            boxBlurPass(pix, tmp, sw, sh, radius = 6)
             boxBlurPass(pix, tmp, sw, sh, radius = 5)
             boxBlurPass(pix, tmp, sw, sh, radius = 4)
             sb.setPixels(pix, 0, sw, 0, 0, sw, sh)
@@ -375,8 +374,8 @@ object EdgeToEdgeHelper {
                     LinearGradient(
                         0f, 0f, 0f, sh.toFloat(),
                         intArrayOf(
-                            Color.argb(232, 28, 36, 47),
-                            Color.argb(226, 22, 30, 40)
+                            Color.argb(144, 22, 32, 48),
+                            Color.argb(122, 15, 23, 36)
                         ),
                         null,
                         Shader.TileMode.CLAMP
@@ -385,8 +384,8 @@ object EdgeToEdgeHelper {
                     LinearGradient(
                         0f, 0f, 0f, sh.toFloat(),
                         intArrayOf(
-                            Color.argb(232, 255, 255, 255),
-                            Color.argb(222, 248, 250, 252)
+                            Color.argb(136, 255, 255, 255),
+                            Color.argb(110, 246, 248, 252)
                         ),
                         null,
                         Shader.TileMode.CLAMP

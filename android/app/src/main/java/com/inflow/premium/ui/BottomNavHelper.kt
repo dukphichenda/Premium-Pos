@@ -63,10 +63,13 @@ object BottomNavHelper {
         val tabsRow = navRoot.findViewById<View>(R.id.navTabsRow)
         val glassPill = navRoot.findViewById<View>(R.id.navGlassPill)
         var isAnimatingPill = false
-        var activePillAnimator: AnimatorSet? = null
+        var activePillAnimator: ValueAnimator? = null
         var pendingGlideRunnable: Runnable? = null
         var queuedFromIdx: Int? = null
-        val smoothEase = PathInterpolator(0.20f, 0.95f, 0.25f, 1.0f)
+        var curPillLeft = 0f
+        var curPillRight = 0f
+        val leadEase = PathInterpolator(0.14f, 1.0f, 0.22f, 1.0f)
+        val trailEase = PathInterpolator(0.38f, 0.0f, 0.16f, 1.0f)
 
         fun ensurePillWidth(): Float {
             if (glassPill == null || tabsRow == null) return 0f
@@ -75,7 +78,7 @@ object BottomNavHelper {
             val tabW = rowW / 5f
             val targetW = tabW.toInt().coerceAtLeast(1)
             val lp = glassPill.layoutParams
-            if (lp.width != targetW) {
+            if (!isAnimatingPill && lp.width != targetW) {
                 lp.width = targetW
                 glassPill.layoutParams = lp
             }
@@ -86,6 +89,22 @@ object BottomNavHelper {
             return tabW
         }
 
+        fun applyPillEdges(left: Float, right: Float) {
+            if (glassPill == null) return
+            val w = (right - left).coerceAtLeast(1f)
+            curPillLeft = left
+            curPillRight = right
+            val lp = glassPill.layoutParams
+            val intW = w.toInt().coerceAtLeast(1)
+            if (lp.width != intW) {
+                lp.width = intW
+                glassPill.layoutParams = lp
+            }
+            glassPill.translationX = left
+            glassPill.scaleX = 1f
+            glassPill.scaleY = 1f
+        }
+
         fun snapGlassPill(index: Int) {
             if (glassPill == null) return
             val tabW = ensurePillWidth()
@@ -94,43 +113,54 @@ object BottomNavHelper {
             activePillAnimator = null
             isAnimatingPill = false
             glassPill.setLayerType(View.LAYER_TYPE_NONE, null)
-            glassPill.translationX = index * tabW
-            glassPill.scaleX = 1f
-            glassPill.scaleY = 1f
+            val left = index * tabW
+            applyPillEdges(left, left + tabW)
         }
 
         fun animateGlassPill(fromIndex: Int, toIndex: Int) {
             if (glassPill == null) return
             val tabW = ensurePillWidth()
             if (tabW <= 0f) return
-            val targetX = toIndex * tabW
+            val targetLeft = toIndex * tabW
+            val targetRight = targetLeft + tabW
             if (fromIndex == toIndex) {
                 snapGlassPill(toIndex)
                 return
             }
+            val startLeft = if (isAnimatingPill && curPillRight > curPillLeft) curPillLeft else fromIndex * tabW
+            val startRight = if (isAnimatingPill && curPillRight > curPillLeft) curPillRight else startLeft + tabW
             activePillAnimator?.cancel()
             isAnimatingPill = true
-            val startX = fromIndex * tabW
+            val movingRight = targetLeft > startLeft
             val distance = kotlin.math.abs(toIndex - fromIndex).coerceAtLeast(1)
-            val durationMs = (240L + (distance - 1) * 35L).coerceAtMost(360L)
-            glassPill.translationX = startX
-            glassPill.scaleX = 1f
-            glassPill.scaleY = 1f
+            val durationMs = (320L + (distance - 1) * 45L).coerceAtMost(460L)
             glassPill.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-            val glide = AnimatorSet().apply {
+
+            // True liquid-droplet physics: leading edge shoots forward, trailing edge flows smoothly after!
+            val anim = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = durationMs
-                interpolator = smoothEase
-                playTogether(
-                    ObjectAnimator.ofFloat(glassPill, View.TRANSLATION_X, startX, targetX),
-                    ObjectAnimator.ofFloat(glassPill, View.SCALE_X, 1f, 1.06f, 1f)
-                )
+                interpolator = android.view.animation.LinearInterpolator()
+                addUpdateListener { va ->
+                    val u = va.animatedFraction
+                    val leadT = leadEase.getInterpolation((u * 1.18f).coerceIn(0f, 1f))
+                    val trailT = trailEase.getInterpolation(((u - 0.14f) / 0.86f).coerceIn(0f, 1f))
+                    val left = if (movingRight) {
+                        startLeft + (targetLeft - startLeft) * trailT
+                    } else {
+                        startLeft + (targetLeft - startLeft) * leadT
+                    }
+                    val right = if (movingRight) {
+                        startRight + (targetRight - startRight) * leadT
+                    } else {
+                        startRight + (targetRight - startRight) * trailT
+                    }
+                    applyPillEdges(left, right)
+                }
                 addListener(object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: Animator) {
                         isAnimatingPill = false
                         activePillAnimator = null
-                        glassPill.translationX = targetX
-                        glassPill.scaleX = 1f
-                        glassPill.scaleY = 1f
+                        applyPillEdges(targetLeft, targetRight)
                         glassPill.setLayerType(View.LAYER_TYPE_NONE, null)
                     }
                     override fun onAnimationCancel(animation: Animator) {
@@ -140,8 +170,8 @@ object BottomNavHelper {
                     }
                 })
             }
-            activePillAnimator = glide
-            glide.start()
+            activePillAnimator = anim
+            anim.start()
         }
 
         fun syncLandscapeSize() {
@@ -314,7 +344,7 @@ object BottomNavHelper {
                 glassPill?.let { gp ->
                     AnimatorSet().apply {
                         duration = 220L
-                        interpolator = smoothEase
+                        interpolator = leadEase
                         playTogether(
                             ObjectAnimator.ofFloat(gp, View.SCALE_X, 1f, 1.06f, 1f),
                             ObjectAnimator.ofFloat(gp, View.SCALE_Y, 1f, 0.96f, 1f)

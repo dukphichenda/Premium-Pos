@@ -136,6 +136,7 @@ class CustomerDetailActivity : AppCompatActivity() {
                 val d = api.getCustomerDetail(customerId)
                 bindDetail(d)
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@CustomerDetailActivity, e.message ?: "Failed to load customer", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.progressCustDetail.visibility = View.GONE

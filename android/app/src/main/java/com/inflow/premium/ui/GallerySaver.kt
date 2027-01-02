@@ -70,6 +70,7 @@ object GallerySaver {
                 true to cleanName
             }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             false to (e.message ?: "Failed to save image")
         }
     }

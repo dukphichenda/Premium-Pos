@@ -299,6 +299,7 @@ class SalesOrderDetailActivity : AppCompatActivity() {
                 }
                 Toast.makeText(this@SalesOrderDetailActivity, e.message ?: "Failed to load order", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@SalesOrderDetailActivity, e.message ?: "Network error", Toast.LENGTH_SHORT).show()
             } finally {
                 setBusy(false)
@@ -1080,6 +1081,7 @@ class SalesOrderDetailActivity : AppCompatActivity() {
                         }
                     }
                 } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
                     Toast.makeText(this@SalesOrderDetailActivity, e.message ?: "Search failed", Toast.LENGTH_SHORT).show()
                 } finally {
                     progress.visibility = View.GONE
@@ -1150,6 +1152,7 @@ class SalesOrderDetailActivity : AppCompatActivity() {
                         dlg.dismiss()
                         onCreated(created)
                     } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         btnOk.isEnabled = true
                         Toast.makeText(this@SalesOrderDetailActivity, e.message ?: "Failed to create customer", Toast.LENGTH_SHORT).show()
                     }
@@ -1230,6 +1233,7 @@ class SalesOrderDetailActivity : AppCompatActivity() {
                         }
                     }
                 } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
                     Toast.makeText(this@SalesOrderDetailActivity, e.message ?: "Product lookup failed", Toast.LENGTH_SHORT).show()
                 } finally {
                     progress.visibility = View.GONE
@@ -1845,6 +1849,7 @@ class SalesOrderDetailActivity : AppCompatActivity() {
             } catch (e: ApiException) {
                 Toast.makeText(this@SalesOrderDetailActivity, e.message ?: "Save failed", Toast.LENGTH_LONG).show()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@SalesOrderDetailActivity, e.message ?: "Network error", Toast.LENGTH_LONG).show()
             } finally {
                 isSaving = false
@@ -1868,6 +1873,7 @@ class SalesOrderDetailActivity : AppCompatActivity() {
                         applyDetail(fresh)
                         Toast.makeText(this@SalesOrderDetailActivity, "Order reopened", Toast.LENGTH_SHORT).show()
                     } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         Toast.makeText(this@SalesOrderDetailActivity, e.message ?: "Failed to reopen", Toast.LENGTH_LONG).show()
                     } finally {
                         setBusy(false)
@@ -1897,6 +1903,7 @@ class SalesOrderDetailActivity : AppCompatActivity() {
                         applyDetail(fresh)
                         Toast.makeText(this@SalesOrderDetailActivity, "Order cancelled", Toast.LENGTH_SHORT).show()
                     } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         Toast.makeText(this@SalesOrderDetailActivity, e.message ?: "Failed to cancel", Toast.LENGTH_LONG).show()
                     } finally {
                         setBusy(false)
@@ -1963,6 +1970,7 @@ class SalesOrderDetailActivity : AppCompatActivity() {
                     Toast.LENGTH_SHORT
                 ).show()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 showInvoiceSignature = !next
                 renderSignatureButton()
                 Toast.makeText(

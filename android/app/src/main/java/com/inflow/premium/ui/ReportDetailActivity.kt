@@ -168,6 +168,7 @@ class ReportDetailActivity : AppCompatActivity() {
                     MODE_HQ -> renderBranchSummary(true)
                 }
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@ReportDetailActivity, e.message ?: "Failed to load report", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.swipeRefresh.isRefreshing = false
@@ -275,6 +276,7 @@ class ReportDetailActivity : AppCompatActivity() {
                         Toast.makeText(this@ReportDetailActivity, "Driver updated", Toast.LENGTH_SHORT).show()
                         loadData()
                     } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         Toast.makeText(this@ReportDetailActivity, e.message ?: "Assign failed", Toast.LENGTH_SHORT).show()
                     }
                 }

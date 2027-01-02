@@ -171,6 +171,7 @@ class CurrentStockActivity : AppCompatActivity() {
                 binding.tvEmptyStock.visibility = if (adapter.itemCount == 0) View.VISIBLE else View.GONE
                 binding.btnLoadMoreStock.visibility = if (res.hasMore) View.VISIBLE else View.GONE
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@CurrentStockActivity, e.message ?: "Failed to load stock", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.swipeRefresh.isRefreshing = false

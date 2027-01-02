@@ -149,6 +149,7 @@ class StockTransferDetailActivity : AppCompatActivity() {
                 val d = api.getTransferDetail(transferId)
                 bindDetail(d)
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@StockTransferDetailActivity, e.message ?: "Failed to load transfer", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.progressTrfDetail.visibility = View.GONE
@@ -315,6 +316,7 @@ class StockTransferDetailActivity : AppCompatActivity() {
                         listCol.addView(row)
                     }
                 } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
                     Toast.makeText(this@StockTransferDetailActivity, e.message ?: "Search failed", Toast.LENGTH_SHORT).show()
                 }
             }
@@ -591,6 +593,7 @@ class StockTransferDetailActivity : AppCompatActivity() {
                 setResult(Activity.RESULT_OK)
                 finish()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@StockTransferDetailActivity, e.message ?: "Save failed", Toast.LENGTH_LONG).show()
             } finally {
                 binding.progressTrfDetail.visibility = View.GONE

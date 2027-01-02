@@ -183,6 +183,7 @@ class StockTransfersActivity : AppCompatActivity() {
                         Toast.makeText(this@StockTransfersActivity, msg, Toast.LENGTH_SHORT).show()
                         loadTransfers()
                     } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         Toast.makeText(this@StockTransfersActivity, e.message ?: "Delete failed", Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -211,6 +212,7 @@ class StockTransfersActivity : AppCompatActivity() {
                 adapter.submitList(res.transfers)
                 binding.tvEmptyTransfers.visibility = if (res.transfers.isEmpty()) View.VISIBLE else View.GONE
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@StockTransfersActivity, e.message ?: "Failed to load transfers", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.swipeRefresh.isRefreshing = false

@@ -203,6 +203,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
                 val detail = api.getAdjustmentDetail(adjustmentId)
                 bindDetail(detail)
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@StockAdjustmentDetailActivity, e.message ?: "Failed to load adjustment", Toast.LENGTH_SHORT).show()
             }
         }
@@ -656,6 +657,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
                     Toast.LENGTH_SHORT
                 ).show()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@StockAdjustmentDetailActivity, e.message ?: "Batch load failed", Toast.LENGTH_SHORT).show()
             }
         }
@@ -860,6 +862,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
                         setResult(Activity.RESULT_OK)
                         finish()
                     } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         Toast.makeText(this@StockAdjustmentDetailActivity, e.message ?: "Delete failed", Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -1037,6 +1040,7 @@ class StockAdjustmentDetailActivity : AppCompatActivity() {
                 setResult(Activity.RESULT_OK)
                 loadDetail()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@StockAdjustmentDetailActivity, e.message ?: "Save failed", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.btnAdjSaveDraft.isEnabled = true

@@ -261,6 +261,7 @@ class SalesOrdersActivity : AppCompatActivity() {
                 }
                 Toast.makeText(this@SalesOrdersActivity, e.message ?: "Failed to load orders", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@SalesOrdersActivity, e.message ?: "Network error", Toast.LENGTH_SHORT).show()
             } finally {
                 isLoading = false

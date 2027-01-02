@@ -175,6 +175,7 @@ class PurchaseOrderDetailActivity : AppCompatActivity() {
                 val d = api.getPurchaseOrderDetail(poId)
                 bindDetail(d)
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@PurchaseOrderDetailActivity, e.message ?: "Failed to load PO", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.progressPoDetail.visibility = View.GONE
@@ -578,6 +579,7 @@ class PurchaseOrderDetailActivity : AppCompatActivity() {
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 })
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@PurchaseOrderDetailActivity, e.message ?: "Excel export failed", Toast.LENGTH_LONG).show()
             } finally {
                 binding.btnPoExport.isEnabled = true
@@ -822,6 +824,7 @@ class PurchaseOrderDetailActivity : AppCompatActivity() {
                 setResult(Activity.RESULT_OK)
                 loadDetail()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@PurchaseOrderDetailActivity, e.message ?: "Save failed", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.btnPoOpenWeb.isEnabled = true

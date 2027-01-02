@@ -187,6 +187,7 @@ class CustomersActivity : AppCompatActivity() {
             } catch (e: ApiException) {
                 Toast.makeText(this@CustomersActivity, e.message ?: "Failed to load customers", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@CustomersActivity, e.message ?: "Network error", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.swipeRefresh.isRefreshing = false

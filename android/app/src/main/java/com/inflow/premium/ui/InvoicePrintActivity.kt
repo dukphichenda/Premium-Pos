@@ -188,10 +188,16 @@ class InvoicePrintActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 if (!isLabelPreview) {
+                    val isDarkTheme = ThemeHelper.isNightMode(this@InvoicePrintActivity)
                     view?.evaluateJavascript(
                         """
                         (function() {
                             document.body.classList.add('mobile-app-preview');
+                            if ($isDarkTheme) {
+                                document.body.classList.add('mobile-theme-dark');
+                            } else {
+                                document.body.classList.remove('mobile-theme-dark');
+                            }
                             if (typeof setInvoiceZoom === 'function') { setInvoiceZoom('fit', true); }
                             ${if (hasSigExtra) "if (typeof setInvoiceSignatureVisible === 'function') { setInvoiceSignatureVisible($showSignature); }" else ""}
                         })();
@@ -285,6 +291,7 @@ class InvoicePrintActivity : AppCompatActivity() {
                     Toast.LENGTH_SHORT
                 ).show()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@InvoicePrintActivity, e.message ?: "Failed to save signature setting", Toast.LENGTH_SHORT).show()
             }
         }
@@ -354,15 +361,34 @@ class InvoicePrintActivity : AppCompatActivity() {
             Toast.makeText(this, "Print service not available", Toast.LENGTH_SHORT).show()
             return
         }
-        val jobName = "inFlow_$orderNumber"
-        val adapter = binding.webInvoice.createPrintDocumentAdapter(jobName)
-        printManager.print(jobName, adapter, PrintAttributes.Builder().build())
+        val attrsBuilder = PrintAttributes.Builder()
+            .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+        if (!isLabelPreview) {
+            attrsBuilder.setMediaSize(PrintAttributes.MediaSize.ISO_A5)
+            attrsBuilder.setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+        }
+        val attrs = attrsBuilder.build()
+
+        // Ensure mobile-app-preview dark background & fit-zoom are cleared BEFORE Android renders PDF pages
+        binding.webInvoice.evaluateJavascript(
+            "if (typeof window.prepareForNativePrint === 'function') { window.prepareForNativePrint(); } else { 'ok'; }"
+        ) {
+            val jobName = "inFlow_$orderNumber"
+            val adapter = binding.webInvoice.createPrintDocumentAdapter(jobName)
+            printManager.print(jobName, adapter, attrs)
+        }
     }
 
     override fun onResume() {
         super.onResume()
         if (::binding.isInitialized) {
             binding.webInvoice.onResume()
+            if (!isLabelPreview) {
+                binding.webInvoice.evaluateJavascript(
+                    "if (typeof window.restoreAfterNativePrint === 'function') { window.restoreAfterNativePrint(); }",
+                    null
+                )
+            }
         }
     }
 

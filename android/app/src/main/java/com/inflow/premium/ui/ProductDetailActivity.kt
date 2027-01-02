@@ -159,6 +159,7 @@ class ProductDetailActivity : AppCompatActivity() {
                 bindDetail(d)
                 renderActiveTab()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@ProductDetailActivity, e.message ?: "Failed to load product", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.progressProdDetail.visibility = View.GONE

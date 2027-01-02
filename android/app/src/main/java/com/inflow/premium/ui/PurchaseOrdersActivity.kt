@@ -183,6 +183,7 @@ class PurchaseOrdersActivity : AppCompatActivity() {
             } catch (e: ApiException) {
                 Toast.makeText(this@PurchaseOrdersActivity, e.message ?: "Failed to load POs", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@PurchaseOrdersActivity, e.message ?: "Network error", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.swipeRefresh.isRefreshing = false

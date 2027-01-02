@@ -293,6 +293,7 @@ class CustomerOrderHistoryActivity : AppCompatActivity() {
                         listCol.addView(row)
                     }
                 } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
                     Toast.makeText(this@CustomerOrderHistoryActivity, e.message ?: "Lookup failed", Toast.LENGTH_SHORT).show()
                 }
             }
@@ -348,6 +349,7 @@ class CustomerOrderHistoryActivity : AppCompatActivity() {
                 adapter.submitList(res.orders)
                 binding.tvCohEmpty.visibility = if (res.orders.isEmpty()) View.VISIBLE else View.GONE
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@CustomerOrderHistoryActivity, e.message ?: "Failed to load report", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.swipeRefresh.isRefreshing = false

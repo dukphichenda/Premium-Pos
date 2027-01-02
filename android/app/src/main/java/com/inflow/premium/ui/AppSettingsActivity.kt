@@ -125,6 +125,7 @@ class AppSettingsActivity : AppCompatActivity() {
                     renderBranchesList()
                     Toast.makeText(this@AppSettingsActivity, "Metadata synced successfully", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
                     Toast.makeText(this@AppSettingsActivity, e.message ?: "Sync failed", Toast.LENGTH_SHORT).show()
                 } finally {
                     binding.btnSettingSync.isEnabled = true
@@ -378,6 +379,7 @@ class AppSettingsActivity : AppCompatActivity() {
                 cachedOverview = ov
                 onReady(ov)
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@AppSettingsActivity, e.message ?: "Failed to load settings", Toast.LENGTH_SHORT).show()
             }
         }
@@ -445,6 +447,7 @@ class AppSettingsActivity : AppCompatActivity() {
                         cachedOverview = api.getSettingsOverview()
                         Toast.makeText(this@AppSettingsActivity, msg, Toast.LENGTH_SHORT).show()
                     } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         Toast.makeText(this@AppSettingsActivity, e.message ?: "Save failed", Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -514,6 +517,7 @@ class AppSettingsActivity : AppCompatActivity() {
                         bindInfo()
                         Toast.makeText(this@AppSettingsActivity, msg, Toast.LENGTH_SHORT).show()
                     } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         Toast.makeText(this@AppSettingsActivity, e.message ?: "Save failed", Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -551,6 +555,7 @@ class AppSettingsActivity : AppCompatActivity() {
                         cachedOverview = api.getSettingsOverview()
                         Toast.makeText(this@AppSettingsActivity, msg, Toast.LENGTH_SHORT).show()
                     } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         Toast.makeText(this@AppSettingsActivity, e.message ?: "Save failed", Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -607,6 +612,7 @@ class AppSettingsActivity : AppCompatActivity() {
                         cachedOverview = api.getSettingsOverview()
                         Toast.makeText(this@AppSettingsActivity, msg, Toast.LENGTH_SHORT).show()
                     } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         Toast.makeText(this@AppSettingsActivity, e.message ?: "Save failed", Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -639,6 +645,7 @@ class AppSettingsActivity : AppCompatActivity() {
                         Toast.makeText(this@AppSettingsActivity, msg, Toast.LENGTH_SHORT).show()
                         d.dismiss()
                     } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         Toast.makeText(this@AppSettingsActivity, e.message ?: "Failed", Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -680,6 +687,7 @@ class AppSettingsActivity : AppCompatActivity() {
                         cachedOverview = api.getSettingsOverview()
                         Toast.makeText(this@AppSettingsActivity, resMsg, Toast.LENGTH_LONG).show()
                     } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         Toast.makeText(this@AppSettingsActivity, e.message ?: "Backup failed", Toast.LENGTH_SHORT).show()
                     }
                 }

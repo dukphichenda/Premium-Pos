@@ -180,6 +180,7 @@ class PriceListActivity : AppCompatActivity() {
                 renderCategoryChips()
                 applyClientFilter()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@PriceListActivity, e.message ?: "Failed to load Price List", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.swipeRefresh.isRefreshing = false

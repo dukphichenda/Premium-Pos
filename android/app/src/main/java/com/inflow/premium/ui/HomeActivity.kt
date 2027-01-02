@@ -250,6 +250,7 @@ class HomeActivity : AppCompatActivity() {
                 }
                 Toast.makeText(this@HomeActivity, e.message ?: "Failed to load dashboard", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@HomeActivity, e.message ?: "Network error", Toast.LENGTH_SHORT).show()
             } finally {
                 isDashboardLoading = false
@@ -335,6 +336,7 @@ class HomeActivity : AppCompatActivity() {
                             Toast.LENGTH_SHORT
                         ).show()
                     } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         btnOk.isEnabled = true
                         Toast.makeText(
                             this@HomeActivity,

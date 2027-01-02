@@ -377,6 +377,7 @@ class ProductsActivity : AppCompatActivity() {
                 }
                 Toast.makeText(this@ProductsActivity, e.message ?: "Failed to load products", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Toast.makeText(this@ProductsActivity, e.message ?: "Network error", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.swipeRefresh.isRefreshing = false

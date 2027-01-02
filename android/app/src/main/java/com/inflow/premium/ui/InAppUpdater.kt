@@ -99,6 +99,7 @@ object InAppUpdater {
                     }
                     .show()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 if (!quietIfLatest && !activity.isFinishing && !activity.isDestroyed) {
                     Toast.makeText(activity, e.message ?: "Update check failed", Toast.LENGTH_SHORT).show()
                 }
@@ -200,6 +201,7 @@ object InAppUpdater {
                     launchPackageInstaller(activity, apkFile)
                 }
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 if (progressDlg.isShowing) progressDlg.dismiss()
                 if (!activity.isFinishing && !activity.isDestroyed) {
                     LiquidGlassDialog.builder(activity)
